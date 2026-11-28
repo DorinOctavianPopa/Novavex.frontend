@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { useAppContext } from "@/context";
@@ -8,11 +8,6 @@ import {
   PrivacyPage,
   SupportPage,
 } from "@/features/authentication";
-import { DashboardPage } from "@/features/dashboard";
-import { InventoryModulePage } from "@/features/inventory";
-import { AccountingPage } from "@/features/accounting";
-import { OrganizationManagementPage } from "@/features/organization";
-import { UserManagementPage } from "@/features/userManagement";
 import {
   accountingPolicy,
   dashboardPolicy,
@@ -24,6 +19,32 @@ import {
 import type { AuthSession } from "@/types";
 import { useTranslation } from "react-i18next";
 
+// Each module route is loaded on demand so its (often MUI-heavy) code lands
+// in its own chunk instead of inflating the main bundle.
+const DashboardPage = lazy(() =>
+  import("@/features/dashboard").then((m) => ({ default: m.DashboardPage })),
+);
+const InventoryModulePage = lazy(() =>
+  import("@/features/inventory").then((m) => ({
+    default: m.InventoryModulePage,
+  })),
+);
+const AccountingPage = lazy(() =>
+  import("@/features/accounting").then((m) => ({
+    default: m.AccountingPage,
+  })),
+);
+const OrganizationManagementPage = lazy(() =>
+  import("@/features/organization").then((m) => ({
+    default: m.OrganizationManagementPage,
+  })),
+);
+const UserManagementPage = lazy(() =>
+  import("@/features/userManagement").then((m) => ({
+    default: m.UserManagementPage,
+  })),
+);
+
 function AccessDeniedView() {
   const { t } = useTranslation();
 
@@ -31,6 +52,16 @@ function AccessDeniedView() {
     <main className="dashboard-page" aria-live="polite">
       <h1>{t("auth.accessDenied")}</h1>
       <p>{t("auth.noPermission")}</p>
+    </main>
+  );
+}
+
+function RouteLoadingFallback() {
+  const { t } = useTranslation();
+
+  return (
+    <main className="dashboard-page" aria-live="polite">
+      <p>{t("common.loading")}</p>
     </main>
   );
 }
@@ -107,50 +138,55 @@ export function AppRoutes() {
   }
 
   return (
-    <Routes>
-      <Route path="/privacy" element={<PrivacyPage />} />
-      <Route path="/support" element={<SupportPage />} />
-      <Route
-        path="/"
-        element={
-          <AuthorizedRoute session={session} policy={dashboardPolicy}>
-            <DashboardPage />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/inventory"
-        element={
-          <AuthorizedRoute session={session} policy={inventoryReadPolicy}>
-            <InventoryModulePage />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/accounting"
-        element={
-          <AuthorizedRoute session={session} policy={accountingPolicy}>
-            <AccountingPage />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/users"
-        element={
-          <AuthorizedRoute session={session} policy={userManagementReadPolicy}>
-            <UserManagementPage />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/organizations"
-        element={
-          <AuthorizedRoute session={session} policy={organizationReadPolicy}>
-            <OrganizationManagementPage />
-          </AuthorizedRoute>
-        }
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <Routes>
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/support" element={<SupportPage />} />
+        <Route
+          path="/"
+          element={
+            <AuthorizedRoute session={session} policy={dashboardPolicy}>
+              <DashboardPage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route
+          path="/inventory"
+          element={
+            <AuthorizedRoute session={session} policy={inventoryReadPolicy}>
+              <InventoryModulePage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route
+          path="/accounting"
+          element={
+            <AuthorizedRoute session={session} policy={accountingPolicy}>
+              <AccountingPage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <AuthorizedRoute
+              session={session}
+              policy={userManagementReadPolicy}
+            >
+              <UserManagementPage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route
+          path="/organizations"
+          element={
+            <AuthorizedRoute session={session} policy={organizationReadPolicy}>
+              <OrganizationManagementPage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }

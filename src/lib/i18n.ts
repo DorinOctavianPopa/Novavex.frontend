@@ -231,6 +231,7 @@ const resources = {
         retry: "Retry",
         add: "Add",
         close: "Close",
+        loading: "Loading…",
       },
       roles: {
         super_admin: "Super admin",
@@ -885,6 +886,7 @@ const resources = {
         retry: "Reîncearcă",
         add: "Adaugă",
         close: "Închide",
+        loading: "Se încarcă…",
       },
       roles: {
         super_admin: "Super administrator",
