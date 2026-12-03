@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
+import { AssetRegistryPage } from '@/features/inventory/pages/AssetRegistryPage'
 import { InventoryDashboardPage } from '@/features/inventory/pages/InventoryDashboardPage'
 
 import './InventoryModulePage.css'
@@ -19,6 +20,7 @@ export function InventoryModulePage() {
         <p className="inventory-page__description">{t('inventoryPage.description')}</p>
       </div>
       <InventoryDashboardPage />
+      <AssetRegistryPage />
     </main>
   )
 }

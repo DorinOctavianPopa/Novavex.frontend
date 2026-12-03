@@ -13,6 +13,12 @@ export const inventoryReadPolicy: AccessPolicy = {
   allScopes: ['inventory:read'],
 }
 
+// Asset registry mutations (create/update/delete in src/features/inventory).
+export const inventoryWritePolicy: AccessPolicy = {
+  anyRoles: ['super_admin', 'cto', 'inventory_manager'],
+  allScopes: ['inventory:write'],
+}
+
 export const accountingPolicy: AccessPolicy = {
   anyRoles: [
     'super_admin',

@@ -3,6 +3,7 @@ export {
   accountingPolicy,
   dashboardPolicy,
   inventoryReadPolicy,
+  inventoryWritePolicy,
   organizationReadPolicy,
   organizationWritePolicy,
   userManagementAdminPolicy,

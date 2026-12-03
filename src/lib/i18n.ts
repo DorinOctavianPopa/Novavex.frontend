@@ -464,6 +464,57 @@ const resources = {
         description:
           "Live preview of the self-contained inventory feature running on its own route.",
         backToDashboard: "Back to dashboard",
+        registry: {
+          title: "Asset registry",
+          description:
+            "Fixed assets and inventory objects with their inventory number, classification, and acquisition details.",
+          ariaLabel: "Asset registry",
+          addHint: "Use the + button on the table to register a new asset.",
+          filters: {
+            search: "Search",
+            searchPlaceholder: "Inventory number or name",
+            classification: "Classification",
+            classificationAll: "All classifications",
+            status: "Status",
+            statusAll: "All statuses",
+            apply: "Apply",
+          },
+          grid: {
+            columns: {
+              inventoryNumber: "Inventory no.",
+              name: "Name",
+              classification: "Classification",
+              status: "Status",
+              acquisitionDate: "Acquisition date",
+              acquisitionValue: "Value (RON)",
+            },
+            loading: "Loading assets…",
+            empty: "No assets match the current filters.",
+            actions: "Actions",
+            add: "Add asset",
+            edit: "Edit",
+            save: "Save",
+            cancel: "Cancel",
+            delete: "Delete",
+            confirmDelete: "Confirm",
+            deleteConfirm: 'Delete asset "{{name}}"?',
+          },
+          classification: {
+            fixed_asset: "Fixed asset",
+            inventory_object: "Inventory object",
+          },
+          status: {
+            in_stock: "In stock",
+            in_use: "In use",
+            under_repair: "Under repair",
+            disposed: "Disposed",
+          },
+          errors: {
+            loadFailed: "The asset list could not be loaded.",
+            validation:
+              "The asset was not saved: inventory number and name are required.",
+          },
+        },
       },
       accountingPage: {
         eyebrow: "src/features/financial",
@@ -1121,6 +1172,57 @@ const resources = {
         description:
           "Previzualizare live a funcționalității de inventar, care rulează pe propria rută.",
         backToDashboard: "Înapoi la tablou de bord",
+        registry: {
+          title: "Registrul activelor",
+          description:
+            "Mijloace fixe și obiecte de inventar, cu număr de inventar, clasificare și detalii de achiziție.",
+          ariaLabel: "Registrul activelor",
+          addHint: "Folosește butonul + de pe tabel pentru a înregistra un activ nou.",
+          filters: {
+            search: "Căutare",
+            searchPlaceholder: "Număr de inventar sau denumire",
+            classification: "Clasificare",
+            classificationAll: "Toate clasificările",
+            status: "Stare",
+            statusAll: "Toate stările",
+            apply: "Aplică",
+          },
+          grid: {
+            columns: {
+              inventoryNumber: "Nr. inventar",
+              name: "Denumire",
+              classification: "Clasificare",
+              status: "Stare",
+              acquisitionDate: "Data achiziției",
+              acquisitionValue: "Valoare (RON)",
+            },
+            loading: "Se încarcă activele…",
+            empty: "Niciun activ nu corespunde filtrelor curente.",
+            actions: "Acțiuni",
+            add: "Adaugă activ",
+            edit: "Editează",
+            save: "Salvează",
+            cancel: "Renunță",
+            delete: "Șterge",
+            confirmDelete: "Confirmă",
+            deleteConfirm: "Ștergi activul „{{name}}”?",
+          },
+          classification: {
+            fixed_asset: "Mijloc fix",
+            inventory_object: "Obiect de inventar",
+          },
+          status: {
+            in_stock: "În stoc",
+            in_use: "În folosință",
+            under_repair: "În reparație",
+            disposed: "Casat",
+          },
+          errors: {
+            loadFailed: "Lista activelor nu a putut fi încărcată.",
+            validation:
+              "Activul nu a fost salvat: numărul de inventar și denumirea sunt obligatorii.",
+          },
+        },
       },
       accountingPage: {
         eyebrow: "src/features/financial",

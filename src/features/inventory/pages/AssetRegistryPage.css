@@ -1,0 +1,18 @@
+.asset-registry {
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  box-shadow: var(--shadow);
+  border-radius: 1.5rem;
+  padding: 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.asset-registry__title {
+  margin: 0;
+}
+
+.asset-registry__description {
+  margin: 0.5rem 0 0;
+  color: var(--text-muted);
+}
