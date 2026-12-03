@@ -359,7 +359,18 @@ function GridInner<TRow extends MRT_RowData>({
     enableColumnResizing: false,
     enableStickyHeader: false,
     enableToolbarInternalActions: false,
-    initialState: { density: 'compact' },
+    // Pin the actions column to the right so it stays visible (position: sticky) while the
+    // table scrolls horizontally, instead of scrolling out of view with the other columns.
+    // enableColumnPinning always stays `true` and columnPinning is always a concrete
+    // { left, right } object (never `undefined`): MRT's column-pinning feature merges this value
+    // on top of its own default state rather than falling back to it when the key is present but
+    // `undefined`, so an `undefined` here previously made every column's getIsPinned() crash with
+    // "Cannot read properties of undefined (reading 'left')" as soon as hasRowActions was false.
+    enableColumnPinning: true,
+    initialState: {
+      density: 'compact',
+      columnPinning: { left: [], right: hasRowActions ? ['mrt-row-actions'] : [] },
+    },
     enableRowActions: hasRowActions,
     positionActionsColumn: 'last',
     displayColumnDefOptions: {
