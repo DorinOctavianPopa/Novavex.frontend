@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import AddBusinessIcon from '@mui/icons-material/AddBusiness'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
@@ -12,6 +12,8 @@ import { useTranslation } from 'react-i18next'
 import { Grid } from '@/components'
 import type { GridColumn } from '@/components'
 import { useAppContext } from '@/context'
+import { fetchInventoryOrganizations } from '@/features/inventory/api/assetsApi'
+import { useApiQuery } from '@/hooks'
 import { useAssetMutations } from '@/features/inventory/hooks/useAssetMutations'
 import { useAssetsQuery } from '@/features/inventory/hooks/useAssetsQuery'
 import { assetClassifications, assetStatuses } from '@/features/inventory/types'
@@ -44,6 +46,10 @@ export function AssetRegistryPage() {
   const { t, i18n } = useTranslation()
   const { session } = useAppContext()
   const canWrite = isAuthorized(session, inventoryWritePolicy)
+  const accessToken = session?.accessToken ?? ''
+  const organizationsFetcher = useCallback((signal: AbortSignal) => fetchInventoryOrganizations(accessToken, signal), [accessToken])
+  const organizations = useApiQuery(accessToken ? organizationsFetcher : null)
+  const [organizationId, setOrganizationId] = useState('')
 
   const [searchInput, setSearchInput] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
@@ -53,6 +59,7 @@ export function AssetRegistryPage() {
   const [validationNotice, setValidationNotice] = useState<string | null>(null)
 
   const { data, isLoading, error, refetch, version: listVersion } = useAssetsQuery({
+    organizationId,
     search: appliedSearch || undefined,
     classification: classificationFilter || undefined,
     status: statusFilter || undefined,
@@ -200,6 +207,7 @@ export function AssetRegistryPage() {
 
   async function handleSaveRow(updatedRow: AssetSummary) {
     const input: AssetInput = {
+      organizationId,
       inventoryNumber: updatedRow.inventoryNumber.trim(),
       name: updatedRow.name.trim(),
       classification: updatedRow.classification,
@@ -238,7 +246,7 @@ export function AssetRegistryPage() {
 
     // Refetch on success to fix paging counts, and on failure to restore the
     // row the Grid removed optimistically.
-    await mutations.remove(row.id)
+    await mutations.remove(row.id, organizationId)
     refetch()
   }
 
@@ -256,6 +264,8 @@ export function AssetRegistryPage() {
         </p>
       </div>
 
+      {organizations.error ? <Alert severity="error" action={<Button color="inherit" onClick={organizations.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.registry.organizationsLoadFailed')}</Alert> : null}
+      {organizations.data?.length === 0 ? <Alert severity="info">{t('inventoryPage.registry.noOrganizations')}</Alert> : null}
       {mutations.error ? (
         <Alert severity="error" onClose={mutations.clearError}>
           {mutations.error}
@@ -289,6 +299,12 @@ export function AssetRegistryPage() {
         onSubmit={applySearch}
         sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}
       >
+        <TextField select size="small" sx={{ minWidth: 200 }} label={t('inventoryPage.registry.organization')}
+          value={organizationId} disabled={organizations.isLoading || mutations.isBusy}
+          onChange={(event) => { setOrganizationId(event.target.value); setPage(1); setValidationNotice(null); mutations.clearError() }}>
+          <MenuItem value="">{t('inventoryPage.registry.selectOrganization')}</MenuItem>
+          {organizations.data?.map((organization) => <MenuItem key={organization.id} value={organization.id}>{organization.name}</MenuItem>)}
+        </TextField>
         <TextField
           size="small"
           label={t('inventoryPage.registry.filters.search')}
@@ -359,23 +375,23 @@ export function AssetRegistryPage() {
       </Box>
 
       <Grid<AssetSummary>
-        key={`assets-${listVersion}`}
+        key={`assets-${organizationId}-${listVersion}`}
         columns={columns}
         defaultData={data?.items ?? []}
         getRowKey={(asset) => asset.id}
         isLoading={isLoading}
         loadingMessage={t('inventoryPage.registry.grid.loading')}
         emptyMessage={t('inventoryPage.registry.grid.empty')}
-        createRow={canWrite ? createDraftAsset : undefined}
+        createRow={canWrite && !!organizationId ? createDraftAsset : undefined}
         addRowLabel={t('inventoryPage.registry.grid.add')}
-        enableEditing={canWrite}
+        enableEditing={canWrite && !!organizationId}
         editRowLabel={t('inventoryPage.registry.grid.edit')}
         saveRowLabel={t('inventoryPage.registry.grid.save')}
         cancelEditLabel={t('inventoryPage.registry.grid.cancel')}
         onSaveRow={(updatedRow) => {
           void handleSaveRow(updatedRow)
         }}
-        enableDeleting={canWrite}
+        enableDeleting={canWrite && !!organizationId}
         deleteRowLabel={t('inventoryPage.registry.grid.delete')}
         confirmDeleteLabel={t('inventoryPage.registry.grid.confirmDelete')}
         cancelDeleteLabel={t('inventoryPage.registry.grid.cancel')}

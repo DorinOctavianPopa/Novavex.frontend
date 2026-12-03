@@ -2,6 +2,11 @@ import type { PagedResult } from '@/features/organization'
 
 export type { PagedResult }
 
+export interface InventoryOrganization {
+  readonly id: string
+  readonly name: string
+}
+
 export interface InventorySummary {
   readonly totalItems: number
   readonly lowStockItems: number
@@ -29,6 +34,7 @@ export interface AssetSummary {
 }
 
 export interface AssetListParams {
+  readonly organizationId: string
   readonly search?: string
   readonly classification?: AssetClassification
   readonly status?: AssetStatus
@@ -38,6 +44,7 @@ export interface AssetListParams {
 
 /** Payload shared by POST (create) and PUT (update) /api/inventory/assets. */
 export interface AssetInput {
+  readonly organizationId: string
   readonly inventoryNumber: string
   readonly name: string
   readonly classification: AssetClassification

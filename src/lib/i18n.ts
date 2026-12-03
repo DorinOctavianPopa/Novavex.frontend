@@ -470,6 +470,10 @@ const resources = {
             "Fixed assets and inventory objects with their inventory number, classification, and acquisition details.",
           ariaLabel: "Asset registry",
           addHint: "Use the + button on the table to register a new asset.",
+          organization: "Organization",
+          selectOrganization: "Select an organization",
+          noOrganizations: "You have no active organization memberships.",
+          organizationsLoadFailed: "Organizations could not be loaded.",
           filters: {
             search: "Search",
             searchPlaceholder: "Inventory number or name",
@@ -1178,6 +1182,10 @@ const resources = {
             "Mijloace fixe și obiecte de inventar, cu număr de inventar, clasificare și detalii de achiziție.",
           ariaLabel: "Registrul activelor",
           addHint: "Folosește butonul + de pe tabel pentru a înregistra un activ nou.",
+          organization: "Organizație",
+          selectOrganization: "Selectează o organizație",
+          noOrganizations: "Nu ai apartenențe active la organizații.",
+          organizationsLoadFailed: "Organizațiile nu au putut fi încărcate.",
           filters: {
             search: "Căutare",
             searchPlaceholder: "Număr de inventar sau denumire",

@@ -59,7 +59,7 @@ export function useAssetMutations() {
       [run],
     ),
     remove: useCallback(
-      (assetId: string) => run((token) => deleteAsset(token, assetId)),
+      (assetId: string, organizationId: string) => run((token) => deleteAsset(token, assetId, organizationId)),
       [run],
     ),
   }

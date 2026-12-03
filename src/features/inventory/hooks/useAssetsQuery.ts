@@ -8,17 +8,17 @@ import { useApiQuery } from '@/hooks'
 export function useAssetsQuery(params: AssetListParams) {
   const { session } = useAppContext()
   const accessToken = session?.accessToken ?? ''
-  const { search, classification, status, page, pageSize } = params
+  const { organizationId, search, classification, status, page, pageSize } = params
 
   const fetcher = useCallback(
     (signal: AbortSignal) =>
       fetchAssets(
         accessToken,
-        { search, classification, status, page, pageSize },
+        { organizationId, search, classification, status, page, pageSize },
         signal,
       ),
-    [accessToken, search, classification, status, page, pageSize],
+    [accessToken, organizationId, search, classification, status, page, pageSize],
   )
 
-  return useApiQuery(accessToken ? fetcher : null)
+  return useApiQuery(accessToken && organizationId ? fetcher : null)
 }
