@@ -1,14 +1,11 @@
 import type { FeatureModule } from '@/types'
 
-export { InventoryDashboardPage } from '@/features/inventory/pages/InventoryDashboardPage'
 export { InventoryModulePage } from '@/features/inventory/pages/InventoryModulePage'
 export { AssetRegistryPage } from '@/features/inventory/pages/AssetRegistryPage'
-export { assetClassifications, assetStatuses } from '@/features/inventory/types'
 export type {
-  AssetClassification,
+  AssetFields,
   AssetInput,
   AssetListParams,
-  AssetStatus,
   AssetSummary,
   InventorySummary,
 } from '@/features/inventory/types'

@@ -1,5 +1,37 @@
 # Authentication database schema
 
+## Inventory asset registry
+
+Run `auth_schema.sql`, `user_management_schema.sql`, then
+`inventory_schema.sql` against PostgreSQL 14 or newer for a fresh inventory
+schema. Assets use generated bigint IDs. Existing UUID-based inventory
+schemas are rejected; this script does not migrate them or their audit links.
+Existing `assets.unit_code` values are discarded when the column is dropped;
+the existing `organization_id` is retained. The script recreates the
+`asset_registry` view if it exposes `unit_code`, so dependencies on that view
+must be removed explicitly first, and its grants must be restored afterward.
+The script seeds `asset_classifications` from the 599 rows of the `Clasificare`
+worksheet. `assets.classification_id` references its workbook ID; it is
+unrelated to the legacy `assets.classification` enum. Other lookup IDs remain
+external codes. Seed rows already present are not overwritten on reruns.
+
+The foreign key is installed `NOT VALID` to preserve existing unmatched IDs;
+new and changed classification IDs must exist. Find existing mismatches with:
+
+```sql
+SELECT a.id, a.classification_id FROM assets a
+LEFT JOIN asset_classifications c ON c.id = a.classification_id
+WHERE a.classification_id IS NOT NULL AND c.id IS NULL;
+```
+
+After resolving mismatches, enforce it for all rows with
+`ALTER TABLE assets VALIDATE CONSTRAINT fk_assets_classification_id;`.
+Date-valued workbook codes and family values are preserved as ISO text, not
+reconstructed. Literal `NULL` text in the workbook remains text.
+
+Deploy the matching inventory API and frontend together after applying the
+script: asset IDs and the previous classification/status API contract changed.
+
 `auth_schema.sql` is a PostgreSQL 14+ script that backs the login/authentication
 model documented in the root [README.md](../README.md#authentication-and-authorization-architecture)
 and served by the `NovavexWA` backend's `LoginController`/`LoginService`, which

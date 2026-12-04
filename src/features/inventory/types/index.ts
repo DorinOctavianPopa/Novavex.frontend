@@ -7,48 +7,70 @@ export interface InventoryOrganization {
   readonly name: string
 }
 
+export interface AssetClassification {
+  readonly id: string
+  readonly name: string | null
+  readonly depreciationMin: number | null
+}
+
 export interface InventorySummary {
   readonly totalItems: number
   readonly lowStockItems: number
   readonly warehouseCount: number
 }
 
-/** Romanian accounting split: mijloc fix vs obiect de inventar. */
-export const assetClassifications = ['fixed_asset', 'inventory_object'] as const
-export type AssetClassification = (typeof assetClassifications)[number]
-
-export const assetStatuses = ['in_stock', 'in_use', 'under_repair', 'disposed'] as const
-export type AssetStatus = (typeof assetStatuses)[number]
-
-/** One asset-registry row, as returned by GET /api/inventory/assets. */
-export interface AssetSummary {
-  readonly id: string
+/** Fields from the Registru worksheet. */
+export interface AssetFields {
+  readonly legacyAssetId: string | null
   readonly inventoryNumber: string
   readonly name: string
-  readonly classification: AssetClassification
-  readonly status: AssetStatus
-  /** ISO date (yyyy-mm-dd) or null when unknown. */
-  readonly acquisitionDate: string | null
-  readonly acquisitionValue: number
+  readonly depreciationAccount: string | null
+  readonly physicalStock: string | null
+  readonly classificationId: string | null
+  readonly entryDate: string | null
+  readonly exitDate: string | null
+  readonly departmentId: string | null
+  readonly stateId: string | null
+  readonly fixedAssetAccount: string | null
+  readonly expenseAccount: string | null
+  readonly depreciationDuration: number | null
+  readonly depreciationMethod: string | null
+  readonly inventoryValue: string | null
+  readonly commissioningDate: string | null
+  readonly composed: boolean | null
+  readonly blocked: boolean | null
+  readonly custodianId: string | null
+  readonly transferAccount: string | null
+  readonly depreciatedValue: string | null
+  readonly depreciatedMonths: number | null
+  readonly monthlyDepreciation: string | null
+  readonly annualDepreciation: string | null
+  readonly inUse: boolean | null
+  readonly category: string | null
+  readonly unitOfMeasureId: string | null
+  readonly superiorTransferAccount: string | null
+  readonly journalId: string | null
+  readonly transferredValue: string | null
+  readonly inventoryObjectQuantity: string | null
+  readonly fundingSourceId: string | null
+}
+
+export interface AssetSummary extends AssetFields {
+  /** Decimal bigint string from the API, or a temporary local draft ID. */
+  readonly id: string
   readonly createdAt: string
 }
 
 export interface AssetListParams {
   readonly organizationId: string
   readonly search?: string
-  readonly classification?: AssetClassification
-  readonly status?: AssetStatus
+  readonly classificationId?: string
+  readonly stateId?: string
   readonly page?: number
   readonly pageSize?: number
 }
 
 /** Payload shared by POST (create) and PUT (update) /api/inventory/assets. */
-export interface AssetInput {
+export interface AssetInput extends AssetFields {
   readonly organizationId: string
-  readonly inventoryNumber: string
-  readonly name: string
-  readonly classification: AssetClassification
-  readonly status: AssetStatus
-  readonly acquisitionDate: string | null
-  readonly acquisitionValue: number
 }

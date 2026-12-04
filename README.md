@@ -66,6 +66,18 @@ src/features/inventory/
 
 Only the public contract is exported from each feature barrel. For example, `src/features/inventory/index.ts` exposes the page component and public types while keeping internals private to the module.
 
+The asset registry's **Print / Save as PDF** action prints all saved assets
+matching the applied filters, not just the current page. All registry columns
+are split into sections, with inventory number and name repeated for each
+section. The matching backend print endpoint must be deployed with the UI.
+Boolean fields use checkboxes: existing unspecified values appear unchecked
+and are saved as `false` when the asset is edited.
+Selecting a classification copies its `depreciation_min` value exactly into the
+editable depreciation duration; clearing the classification clears the duration.
+No unit conversion is applied.
+Exit date is read-only in the UI; editing another field preserves its existing
+value. This UI restriction does not prevent updates through the API.
+
 ## Accounting preview
 
 The accounting workspace is a frontend-only, in-memory preview. Data, templates, settings, period locks and the session audit log disappear on reload or navigation away. Role checks and locks are UI safeguards only; authentication, authorization, immutable audit history, persistence and period enforcement require a backend. Do not use this preview for real accounting or statutory filing.

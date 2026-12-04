@@ -1,0 +1,110 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import Alert from '@mui/material/Alert'
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
+import Dialog from '@mui/material/Dialog'
+import DialogActions from '@mui/material/DialogActions'
+import DialogContent from '@mui/material/DialogContent'
+import DialogContentText from '@mui/material/DialogContentText'
+import DialogTitle from '@mui/material/DialogTitle'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import TextField from '@mui/material/TextField'
+import { useTranslation } from 'react-i18next'
+
+import { ClassificationSelect } from '@/features/inventory/components/ClassificationSelect'
+import type { AssetClassification, AssetFields, AssetInput } from '@/features/inventory/types'
+import { emptyAssetFields, registryFields } from '@/features/inventory/types/registryFields'
+
+interface FixedAssetCreateDialogProps {
+  readonly organizationId: string
+  readonly isBusy: boolean
+  readonly error: string | null
+  readonly classifications: readonly AssetClassification[]
+  readonly classificationsLoading: boolean
+  readonly classificationsAvailable: boolean
+  readonly classificationsError: string | null
+  readonly onRetryClassifications: () => void
+  readonly onCreate: (input: AssetInput) => Promise<void>
+  readonly onClose: () => void
+}
+
+export function FixedAssetCreateDialog({ organizationId, isBusy, error, classifications, classificationsLoading, classificationsAvailable, classificationsError, onRetryClassifications, onCreate, onClose }: FixedAssetCreateDialogProps) {
+  const { t } = useTranslation()
+  const [fields, setFields] = useState<AssetFields>(emptyAssetFields)
+  const [validationError, setValidationError] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const inventoryNumber = fields.inventoryNumber.trim()
+    const name = fields.name.trim()
+    if (!inventoryNumber || !name) {
+      setValidationError(true)
+      return
+    }
+    setValidationError(false)
+    await onCreate({ ...fields, organizationId, inventoryNumber, name })
+  }
+
+  return (
+    <Dialog open onClose={isBusy ? undefined : onClose} maxWidth="md" fullWidth
+      aria-labelledby="fixed-asset-create-title" aria-describedby="fixed-asset-create-description">
+      <Box component="form" onSubmit={(event) => { void handleSubmit(event) }}>
+        <DialogTitle id="fixed-asset-create-title">{t('inventoryPage.registry.createFixedAsset.title')}</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="fixed-asset-create-description">
+            {t('inventoryPage.registry.createFixedAsset.description')}
+          </DialogContentText>
+          {error ? <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert> : null}
+          {classificationsError ? <Alert severity="error" sx={{ mt: 2 }}
+            action={<Button color="inherit" onClick={onRetryClassifications}>{t('common.retry')}</Button>}>
+            {t('inventoryPage.registry.classificationsLoadFailed')}
+          </Alert> : null}
+          {validationError ? <Alert severity="warning" sx={{ mt: 2 }}>{t('inventoryPage.registry.errors.validation')}</Alert> : null}
+          <Box className="fixed-asset-create__form" sx={{ mt: 2 }}>
+            {registryFields.map(({ key, kind }) => {
+              const value = fields[key]
+              if (key === 'classificationId') return <ClassificationSelect key={key}
+                value={fields.classificationId} options={classifications} loading={classificationsLoading}
+                disabled={isBusy || !classificationsAvailable}
+                onChange={(patch) => { setFields((current) => ({ ...current, ...patch })) }} />
+              if (kind === 'boolean') return <FormControlLabel key={key}
+                label={t(`inventoryPage.registry.fields.${key}`)}
+                control={<Checkbox checked={value === true} disabled={isBusy}
+                  onChange={(event) => {
+                    const checked = event.target.checked
+                    setFields((current) => ({ ...current, [key]: checked }))
+                  }} />} />
+              return (
+                <TextField key={key} fullWidth disabled={isBusy || key === 'exitDate'}
+                  required={key === 'inventoryNumber' || key === 'name'}
+                  label={t(`inventoryPage.registry.fields.${key}`)}
+                  helperText={key === 'exitDate' ? t('inventoryPage.registry.exitDateReadOnly') : undefined}
+                  type={kind === 'number' || kind === 'integer' ? 'number' : kind === 'date' ? 'date' : 'text'}
+                  slotProps={{
+                    inputLabel: kind === 'date' ? { shrink: true } : undefined,
+                    htmlInput: kind === 'number' || kind === 'integer' ? { step: kind === 'integer' ? 1 : 'any' } : undefined,
+                  }}
+                  value={value === null ? '' : String(value)}
+                  onChange={(event) => {
+                    const raw = event.target.value
+                    const next = key === 'inventoryNumber' || key === 'name' ? raw
+                      : raw === '' ? null
+                      : kind === 'integer' ? Number(raw)
+                      : raw
+                    setFields((current) => ({ ...current, [key]: next }))
+                  }}
+                />
+              )
+            })}
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={onClose} disabled={isBusy} color="inherit">{t('common.cancel')}</Button>
+          <Button type="submit" variant="contained" disabled={isBusy}>{t('inventoryPage.registry.createFixedAsset.submit')}</Button>
+        </DialogActions>
+      </Box>
+    </Dialog>
+  )
+}

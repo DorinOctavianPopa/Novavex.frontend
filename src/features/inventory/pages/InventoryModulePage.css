@@ -5,7 +5,8 @@
   margin: 0 auto;
   padding: 3rem 1.5rem 4rem;
   display: grid;
-  gap: 1.5rem;
+  align-content: start;
+  gap: 1rem;
 }
 
 .inventory-page__header {
@@ -13,15 +14,16 @@
   background: var(--bg-soft);
   box-shadow: var(--shadow);
   backdrop-filter: blur(14px);
-  border-radius: 1.5rem;
-  padding: 2rem;
+  border-radius: 1.25rem;
+  padding: 1.25rem;
+  height: fit-content;
 }
 
 .inventory-page__back-link {
   display: inline-flex;
   color: var(--accent);
   text-decoration: none;
-  margin-bottom: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .inventory-page__back-link:hover,
@@ -43,7 +45,7 @@
 }
 
 .inventory-page__description {
-  margin-top: 0.75rem;
+  margin-top: 0.5rem;
   color: var(--text-muted);
 }
 
@@ -53,6 +55,6 @@
   }
 
   .inventory-page__header {
-    padding: 1.5rem;
+    padding: 1rem;
   }
 }

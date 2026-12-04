@@ -1,6 +1,7 @@
 import { apiRequest } from '@/lib'
 
 import type {
+  AssetClassification,
   AssetInput,
   AssetListParams,
   AssetSummary,
@@ -19,6 +20,16 @@ export async function fetchInventoryOrganizations(accessToken: string, signal?: 
   return result
 }
 
+export async function fetchAssetClassifications(accessToken: string, signal?: AbortSignal): Promise<readonly AssetClassification[]> {
+  const result = await apiRequest<readonly AssetClassification[]>(`${assetsEndpoint}/classifications`, { accessToken, signal })
+  if (!Array.isArray(result) || !result.every((item) =>
+    item !== null && typeof item === 'object' && typeof item.id === 'string' &&
+    (item.name === null || typeof item.name === 'string') &&
+    (item.depreciationMin === null || (typeof item.depreciationMin === 'number' && Number.isInteger(item.depreciationMin))),
+  )) throw new Error('Asset classifications response was invalid.')
+  return result
+}
+
 export async function fetchAssets(
   accessToken: string,
   params: AssetListParams,
@@ -33,6 +44,20 @@ export async function fetchAssets(
   return (
     result ?? { items: [], page: 1, pageSize: params.pageSize ?? 20, totalCount: 0 }
   )
+}
+
+export async function fetchAssetsForPrint(
+  accessToken: string,
+  params: Pick<AssetListParams, 'organizationId' | 'search' | 'classificationId' | 'stateId'>,
+  signal?: AbortSignal,
+): Promise<AssetSummary[]> {
+  const result = await apiRequest<AssetSummary[]>(`${assetsEndpoint}/print`, {
+    accessToken,
+    query: { ...params },
+    signal,
+  })
+  if (result === null) throw new Error('Asset print response was empty.')
+  return result
 }
 
 export async function createAsset(

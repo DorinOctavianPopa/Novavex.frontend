@@ -16,3 +16,73 @@
   margin: 0.5rem 0 0;
   color: var(--text-muted);
 }
+
+.fixed-asset-create__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.asset-registry-print {
+  display: none;
+}
+
+@page asset-registry {
+  size: landscape;
+  margin: 9mm;
+}
+
+@media print {
+  body.printing-asset-registry > :not(.asset-registry-print) {
+    display: none !important;
+  }
+
+  body.printing-asset-registry {
+    color: #000;
+    background: #fff;
+    color-scheme: light;
+  }
+
+  body.printing-asset-registry > .asset-registry-print {
+    display: block;
+    font: 9pt/1.3 sans-serif;
+    page: asset-registry;
+  }
+
+  .asset-registry-print h1 {
+    color: #000;
+    font-size: 15pt;
+  }
+
+  .asset-registry-print table {
+    border-collapse: collapse;
+    table-layout: fixed;
+    width: 100%;
+    margin-top: 6mm;
+    break-after: page;
+  }
+
+  .asset-registry-print table:last-child {
+    break-after: auto;
+  }
+
+  .asset-registry-print thead {
+    display: table-header-group;
+  }
+
+  .asset-registry-print tr {
+    break-inside: avoid;
+  }
+
+  .asset-registry-print th, .asset-registry-print td {
+    border: 0.5pt solid #777;
+    padding: 2pt;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  .asset-registry-print input[type='checkbox'] {
+    accent-color: #000;
+  }
+}

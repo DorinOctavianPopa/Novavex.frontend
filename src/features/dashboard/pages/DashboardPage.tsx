@@ -19,7 +19,7 @@ import {
 import { crmModule } from "@/features/crm";
 import { dashboardModule } from "@/features/dashboard/pages/module";
 import { financialModule } from "@/features/financial";
-import { InventoryDashboardPage, inventoryModule } from "@/features/inventory";
+import { inventoryModule } from "@/features/inventory";
 import { useFeatureModules } from "@/hooks";
 import { isAuthorized } from "@/services";
 import { useState } from "react";
@@ -379,16 +379,6 @@ export function DashboardPage() {
                 })
               }
             />
-          </DashboardCard>
-
-          <DashboardCard
-            icon={BarChartIcon}
-            tone="warning"
-            title={t("dashboard.inventory.title")}
-            description={t("dashboard.inventory.description")}
-            fullWidth
-          >
-            <InventoryDashboardPage />
           </DashboardCard>
 
           <DashboardCard
