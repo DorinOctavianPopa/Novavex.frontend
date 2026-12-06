@@ -15,10 +15,11 @@ interface ClassificationSelectProps {
 
 export function ClassificationSelect({ value, options, disabled, loading, onChange }: ClassificationSelectProps) {
   const { t } = useTranslation()
-  const selected = useMemo(() => value === null ? null : options.find((option) => option.id === value)
-    ?? { id: value, name: null, depreciationMin: null }, [options, value])
-  const choices = useMemo(() => selected && !options.some((option) => option.id === selected.id)
-    ? [selected, ...options] : options, [options, selected])
+  const stringOptions = useMemo(() => options.map((option) => ({ ...option, id: String(option.id) })), [options])
+  const selected = useMemo(() => value === null ? null : stringOptions.find((option) => option.id === value)
+    ?? { id: value, name: null, depreciationMin: null }, [stringOptions, value])
+  const choices = useMemo(() => selected && !stringOptions.some((option) => option.id === selected.id)
+    ? [selected, ...stringOptions] : stringOptions, [stringOptions, selected])
 
   return <Autocomplete
     size="small"
@@ -27,7 +28,7 @@ export function ClassificationSelect({ value, options, disabled, loading, onChan
     options={choices}
     value={selected}
     isOptionEqualToValue={(option, current) => option.id === current.id}
-    getOptionDisabled={(option) => option === selected && !options.some((item) => item.id === option.id)}
+    getOptionDisabled={(option) => option === selected && !stringOptions.some((item) => item.id === option.id)}
     getOptionLabel={(option) => option.name ? `${option.id} - ${option.name}` : option.id}
     onChange={(_event, option) => {
       onChange({

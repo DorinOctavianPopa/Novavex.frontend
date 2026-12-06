@@ -29,10 +29,15 @@ interface NavItem {
   readonly allowed: boolean;
 }
 
+interface DashboardSidenavProps {
+  readonly navigationItems?: readonly NavItem[];
+  readonly navigationLabel?: string;
+}
+
 // Material Dashboard 2-style left sidenav: brand mark, primary navigation (reusing the
 // same access policies as the router so locked/disabled items match what AppRoutes would
 // actually allow), and a footer mini-profile with sign out.
-export function DashboardSidenav() {
+export function DashboardSidenav({ navigationItems, navigationLabel }: DashboardSidenavProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const { session, signOut } = useAppContext();
@@ -89,7 +94,7 @@ export function DashboardSidenav() {
   return (
     <nav
       className="dashboard-sidenav"
-      aria-label={t("dashboard.sidenav.ariaLabel")}
+      aria-label={navigationLabel ?? t("dashboard.sidenav.ariaLabel")}
     >
       <div className="dashboard-sidenav__brand">
         <span className="dashboard-sidenav__brand-mark">N</span>
@@ -97,7 +102,7 @@ export function DashboardSidenav() {
       </div>
 
       <ul className="dashboard-sidenav__nav">
-        {navItems.map((item) => {
+        {(navigationItems ?? navItems).map((item) => {
           const Icon = item.icon;
           const isActive =
             Boolean(item.path) && location.pathname === item.path;

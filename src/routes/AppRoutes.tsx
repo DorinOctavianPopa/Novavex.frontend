@@ -159,6 +159,30 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="/inventory/units"
+          element={
+            <AuthorizedRoute session={session} policy={inventoryReadPolicy}>
+              <InventoryModulePage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route
+          path="/inventory/personnel"
+          element={
+            <AuthorizedRoute session={session} policy={inventoryReadPolicy}>
+              <InventoryModulePage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route
+          path="/inventory/documents"
+          element={
+            <AuthorizedRoute session={session} policy={inventoryReadPolicy}>
+              <InventoryModulePage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route
           path="/accounting"
           element={
             <AuthorizedRoute session={session} policy={accountingPolicy}>

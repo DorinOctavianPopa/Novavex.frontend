@@ -24,6 +24,10 @@
 }
 
 .grid__actions-cell {
+  vertical-align: middle;
+}
+
+.grid__actions {
   display: flex;
   gap: 0.125rem;
   justify-content: flex-end;

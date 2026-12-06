@@ -13,12 +13,16 @@ import { Grid } from '@/components'
 import type { GridColumn } from '@/components'
 import { useAppContext } from '@/context'
 import { fetchAssetClassifications, fetchAssetsForPrint, fetchInventoryOrganizations } from '@/features/inventory/api/assetsApi'
+import { fetchPersonnel, personName } from '@/features/inventory/api/personnelApi'
+import { fetchUnits } from '@/features/inventory/api/unitsApi'
 import { AssetRegistryPrint } from '@/features/inventory/components/AssetRegistryPrint'
 import { ClassificationSelect } from '@/features/inventory/components/ClassificationSelect'
+import { CustodianSelect } from '@/features/inventory/components/CustodianSelect'
 import { FixedAssetCreateDialog } from '@/features/inventory/components/FixedAssetCreateDialog'
+import { UnitOfMeasureSelect } from '@/features/inventory/components/UnitOfMeasureSelect'
 import { useAssetMutations } from '@/features/inventory/hooks/useAssetMutations'
 import { useAssetsQuery } from '@/features/inventory/hooks/useAssetsQuery'
-import type { AssetClassification, AssetFields, AssetInput, AssetSummary } from '@/features/inventory/types'
+import type { AssetClassification, AssetFields, AssetInput, AssetSummary, InventoryPerson, InventoryUnit } from '@/features/inventory/types'
 import { booleanFieldKeys, emptyAssetFields, registryFields } from '@/features/inventory/types/registryFields'
 import { useApiQuery } from '@/hooks'
 import { inventoryWritePolicy, isAuthorized } from '@/services'
@@ -28,6 +32,8 @@ import './AssetRegistryPage.css'
 const localIdPrefix = 'local-'
 const listPageSize = 10
 const noClassifications: readonly AssetClassification[] = []
+const noUnits: readonly InventoryUnit[] = []
+const noPersonnel: readonly InventoryPerson[] = []
 
 export function AssetRegistryPage() {
   const { t } = useTranslation()
@@ -39,7 +45,13 @@ export function AssetRegistryPage() {
   const classificationsFetcher = useCallback((signal: AbortSignal) => fetchAssetClassifications(accessToken, signal), [accessToken])
   const classifications = useApiQuery(accessToken ? classificationsFetcher : null)
   const classificationOptions = classifications.data ?? noClassifications
+  const unitsFetcher = useCallback((signal: AbortSignal) => fetchUnits(accessToken, signal), [accessToken])
+  const units = useApiQuery(accessToken ? unitsFetcher : null)
+  const unitOptions = units.data ?? noUnits
   const [organizationId, setOrganizationId] = useState('')
+  const personnelFetcher = useCallback((signal: AbortSignal) => fetchPersonnel(accessToken, organizationId, signal), [accessToken, organizationId])
+  const personnel = useApiQuery(accessToken && organizationId ? personnelFetcher : null)
+  const personnelOptions = personnel.data ?? noPersonnel
   const [searchInput, setSearchInput] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
   const [classificationInput, setClassificationInput] = useState('')
@@ -79,17 +91,28 @@ export function AssetRegistryPage() {
     }
   }, [])
 
+  const getClassificationName = useCallback((id: string) =>
+    classificationOptions.find((option) => String(option.id) === id)?.name, [classificationOptions])
+  const getUnitName = useCallback((id: string) =>
+    unitOptions.find((option) => String(option.id) === id)?.name, [unitOptions])
+  const getCustodianName = useCallback((id: string) => {
+    const person = personnelOptions.find((option) => String(option.id) === id)
+    return person ? personName(person) : undefined
+  }, [personnelOptions])
+
   const formatValue = useCallback((asset: AssetSummary, key: keyof AssetFields) => {
     const value = asset[key]
     if (booleanFieldKeys.has(key)) return t(value === true ? 'inventoryPage.registry.yes' : 'inventoryPage.registry.no')
     if (key === 'classificationId' && value != null) {
-      const classification = classificationOptions.find((option) => option.id === value)
-      return classification?.name ? `${value} - ${classification.name}` : String(value)
+      const name = getClassificationName(String(value))
+      return name ? `${value} - ${name}` : String(value)
     }
+    if (key === 'unitOfMeasureId' && value != null) return getUnitName(String(value)) || String(value)
+    if (key === 'custodianId' && value != null) return getCustodianName(String(value)) || String(value)
     return value == null ? '—' : typeof value === 'boolean'
       ? t(value ? 'inventoryPage.registry.yes' : 'inventoryPage.registry.no')
       : String(value)
-  }, [classificationOptions, t])
+  }, [getClassificationName, getCustodianName, getUnitName, t])
 
   const columns = useMemo<ReadonlyArray<GridColumn<AssetSummary>>>(() => registryFields.map(({ key, kind }) => ({
     key,
@@ -98,7 +121,9 @@ export function AssetRegistryPage() {
     render: (asset) => kind === 'boolean'
       ? <Checkbox size="small" checked={asset[key] === true} disabled
         slotProps={{ input: { 'aria-label': t(`inventoryPage.registry.fields.${key}`) } }} />
-      : formatValue(asset, key),
+      : key === 'classificationId' && asset.classificationId !== null
+        ? getClassificationName(asset.classificationId) || asset.classificationId
+        : formatValue(asset, key),
     renderEditor: key === 'exitDate' ? undefined : (asset, onChange) => {
       const value = asset[key]
       const update = (raw: string) => {
@@ -111,6 +136,12 @@ export function AssetRegistryPage() {
       if (key === 'classificationId') return <ClassificationSelect value={asset.classificationId}
         options={classificationOptions} loading={classifications.isLoading} disabled={!classifications.data}
         onChange={onChange} />
+      if (key === 'unitOfMeasureId') return <UnitOfMeasureSelect value={asset.unitOfMeasureId}
+        options={unitOptions} loading={units.isLoading} disabled={!units.data}
+        onChange={(unitOfMeasureId) => { onChange({ unitOfMeasureId }) }} />
+      if (key === 'custodianId') return <CustodianSelect value={asset.custodianId}
+        options={personnelOptions} loading={personnel.isLoading} disabled={!personnel.data}
+        onChange={(custodianId) => { onChange({ custodianId }) }} />
       return kind === 'boolean'
         ? <Checkbox size="small" checked={value === true}
           slotProps={{ input: { 'aria-label': t(`inventoryPage.registry.fields.${key}`) } }}
@@ -119,7 +150,7 @@ export function AssetRegistryPage() {
           step={kind === 'integer' ? 1 : kind === 'number' ? 'any' : undefined}
           value={value == null ? '' : String(value)} onChange={(event) => { update(event.target.value) }} />
     },
-  })), [t, formatValue, classificationOptions, classifications.data, classifications.isLoading])
+  })), [t, formatValue, getClassificationName, classificationOptions, classifications.data, classifications.isLoading, unitOptions, units.data, units.isLoading, personnelOptions, personnel.data, personnel.isLoading])
 
   async function handlePrint() {
     if (!organizationId || isPreparingPrint) return
@@ -189,6 +220,8 @@ export function AssetRegistryPage() {
       </div>
       {organizations.error ? <Alert severity="error" action={<Button color="inherit" onClick={organizations.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.registry.organizationsLoadFailed')}</Alert> : null}
       {classifications.error ? <Alert severity="error" action={<Button color="inherit" onClick={classifications.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.registry.classificationsLoadFailed')}</Alert> : null}
+      {units.error ? <Alert severity="error" action={<Button color="inherit" onClick={units.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.units.unitsLoadFailed')} {units.error}</Alert> : null}
+      {personnel.error ? <Alert severity="error" action={<Button color="inherit" onClick={personnel.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.personnel.loadFailed')} {personnel.error}</Alert> : null}
       {organizations.data?.length === 0 ? <Alert severity="info">{t('inventoryPage.registry.noOrganizations')}</Alert> : null}
       {mutations.error && !isCreateDialogOpen ? <Alert severity="error" onClose={mutations.clearError}>{mutations.error}</Alert> : null}
       {createdFixedAsset ? <Alert severity="success" onClose={() => { setCreatedFixedAsset(false) }}>{t('inventoryPage.registry.createFixedAsset.success')}</Alert> : null}
@@ -234,6 +267,10 @@ export function AssetRegistryPage() {
         classifications={classificationOptions} classificationsLoading={classifications.isLoading}
         classificationsAvailable={classifications.data !== null} classificationsError={classifications.error}
         onRetryClassifications={classifications.refetch}
+        units={unitOptions} unitsLoading={units.isLoading} unitsAvailable={units.data !== null}
+        unitsError={units.error} onRetryUnits={units.refetch}
+        personnel={personnelOptions} personnelLoading={personnel.isLoading} personnelAvailable={personnel.data !== null}
+        personnelError={personnel.error} onRetryPersonnel={personnel.refetch}
         onClose={() => { setIsCreateDialogOpen(false); mutations.clearError() }}
         onCreate={async (input) => {
           if (await mutations.create(input)) { refetch(); setIsCreateDialogOpen(false); setCreatedFixedAsset(true) }

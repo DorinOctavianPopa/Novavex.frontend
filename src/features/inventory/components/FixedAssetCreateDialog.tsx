@@ -14,7 +14,9 @@ import TextField from '@mui/material/TextField'
 import { useTranslation } from 'react-i18next'
 
 import { ClassificationSelect } from '@/features/inventory/components/ClassificationSelect'
-import type { AssetClassification, AssetFields, AssetInput } from '@/features/inventory/types'
+import { CustodianSelect } from '@/features/inventory/components/CustodianSelect'
+import { UnitOfMeasureSelect } from '@/features/inventory/components/UnitOfMeasureSelect'
+import type { AssetClassification, AssetFields, AssetInput, InventoryPerson, InventoryUnit } from '@/features/inventory/types'
 import { emptyAssetFields, registryFields } from '@/features/inventory/types/registryFields'
 
 interface FixedAssetCreateDialogProps {
@@ -26,11 +28,21 @@ interface FixedAssetCreateDialogProps {
   readonly classificationsAvailable: boolean
   readonly classificationsError: string | null
   readonly onRetryClassifications: () => void
+  readonly units: readonly InventoryUnit[]
+  readonly unitsLoading: boolean
+  readonly unitsAvailable: boolean
+  readonly unitsError: string | null
+  readonly onRetryUnits: () => void
+  readonly personnel: readonly InventoryPerson[]
+  readonly personnelLoading: boolean
+  readonly personnelAvailable: boolean
+  readonly personnelError: string | null
+  readonly onRetryPersonnel: () => void
   readonly onCreate: (input: AssetInput) => Promise<void>
   readonly onClose: () => void
 }
 
-export function FixedAssetCreateDialog({ organizationId, isBusy, error, classifications, classificationsLoading, classificationsAvailable, classificationsError, onRetryClassifications, onCreate, onClose }: FixedAssetCreateDialogProps) {
+export function FixedAssetCreateDialog({ organizationId, isBusy, error, classifications, classificationsLoading, classificationsAvailable, classificationsError, onRetryClassifications, units, unitsLoading, unitsAvailable, unitsError, onRetryUnits, personnel, personnelLoading, personnelAvailable, personnelError, onRetryPersonnel, onCreate, onClose }: FixedAssetCreateDialogProps) {
   const { t } = useTranslation()
   const [fields, setFields] = useState<AssetFields>(emptyAssetFields)
   const [validationError, setValidationError] = useState(false)
@@ -61,6 +73,14 @@ export function FixedAssetCreateDialog({ organizationId, isBusy, error, classifi
             action={<Button color="inherit" onClick={onRetryClassifications}>{t('common.retry')}</Button>}>
             {t('inventoryPage.registry.classificationsLoadFailed')}
           </Alert> : null}
+          {unitsError ? <Alert severity="error" sx={{ mt: 2 }}
+            action={<Button color="inherit" onClick={onRetryUnits}>{t('common.retry')}</Button>}>
+            {t('inventoryPage.units.unitsLoadFailed')} {unitsError}
+          </Alert> : null}
+          {personnelError ? <Alert severity="error" sx={{ mt: 2 }}
+            action={<Button color="inherit" onClick={onRetryPersonnel}>{t('common.retry')}</Button>}>
+            {t('inventoryPage.personnel.loadFailed')} {personnelError}
+          </Alert> : null}
           {validationError ? <Alert severity="warning" sx={{ mt: 2 }}>{t('inventoryPage.registry.errors.validation')}</Alert> : null}
           <Box className="fixed-asset-create__form" sx={{ mt: 2 }}>
             {registryFields.map(({ key, kind }) => {
@@ -69,6 +89,14 @@ export function FixedAssetCreateDialog({ organizationId, isBusy, error, classifi
                 value={fields.classificationId} options={classifications} loading={classificationsLoading}
                 disabled={isBusy || !classificationsAvailable}
                 onChange={(patch) => { setFields((current) => ({ ...current, ...patch })) }} />
+              if (key === 'unitOfMeasureId') return <UnitOfMeasureSelect key={key}
+                value={fields.unitOfMeasureId} options={units} loading={unitsLoading}
+                disabled={isBusy || !unitsAvailable}
+                onChange={(unitOfMeasureId) => { setFields((current) => ({ ...current, unitOfMeasureId })) }} />
+              if (key === 'custodianId') return <CustodianSelect key={key}
+                value={fields.custodianId} options={personnel} loading={personnelLoading}
+                disabled={isBusy || !personnelAvailable}
+                onChange={(custodianId) => { setFields((current) => ({ ...current, custodianId })) }} />
               if (kind === 'boolean') return <FormControlLabel key={key}
                 label={t(`inventoryPage.registry.fields.${key}`)}
                 control={<Checkbox checked={value === true} disabled={isBusy}

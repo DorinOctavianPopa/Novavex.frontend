@@ -122,7 +122,9 @@ export interface GridProps<TRow extends MRT_RowData> {
   readonly cancelDeleteLabel?: ReactNode
   /** Called after the Grid has removed a row from its internal state, e.g. to sync external state. */
   readonly onDeleteRow?: (row: TRow, rowIndex: number) => void
-  /** Header label for the actions column shown when `enableEditing` and/or `enableDeleting` are set. */
+  /** Additional actions rendered in the pinned actions column when the row is not being edited or deleted. */
+  readonly renderCustomRowActions?: (row: TRow, rowIndex: number) => ReactNode
+  /** Header label for the actions column. */
   readonly actionsHeader?: ReactNode
   /**
    * Returns the message shown next to the inline "Confirm"/"Cancel" delete step, or `null` to delete immediately
@@ -170,6 +172,7 @@ function GridInner<TRow extends MRT_RowData>({
   confirmDeleteLabel = 'Confirm',
   cancelDeleteLabel = 'Cancel',
   onDeleteRow,
+  renderCustomRowActions,
   actionsHeader = 'Actions',
   getDeleteConfirmMessage = () => 'Are you sure you want to delete this row?',
 }: GridProps<TRow>) {
@@ -182,7 +185,7 @@ function GridInner<TRow extends MRT_RowData>({
   const [editingKey, setEditingKey] = useState<string | number | null>(null)
   const [draftRow, setDraftRow] = useState<TRow | null>(null)
   const isClickable = typeof onRowClick === 'function'
-  const hasRowActions = enableEditing || enableDeleting
+  const hasRowActions = enableEditing || enableDeleting || Boolean(renderCustomRowActions)
 
   function renderCellContent(column: GridColumn<TRow>, row: TRow, rowIndex: number): ReactNode {
     if (column.render) {
@@ -419,7 +422,7 @@ function GridInner<TRow extends MRT_RowData>({
           const isPendingDelete = !isEditingRow && pendingDeleteKey === rowKey
           if (isEditingRow) {
             return (
-              <>
+              <div className="grid__actions">
                 <Tooltip title={saveRowLabel}>
                   <IconButton
                     size="small"
@@ -435,12 +438,12 @@ function GridInner<TRow extends MRT_RowData>({
                     <CloseIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
-              </>
+              </div>
             )
           }
           if (isPendingDelete) {
             return (
-              <>
+              <div className="grid__actions">
                 <span className="grid__delete-confirm-message">
                   {getDeleteConfirmMessage(originalRow, rowIndex)}
                 </span>
@@ -459,11 +462,11 @@ function GridInner<TRow extends MRT_RowData>({
                     <CloseIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
-              </>
+              </div>
             )
           }
           return (
-            <>
+            <div className="grid__actions">
               {enableEditing ? (
                 <Tooltip title={editRowLabel}>
                   <IconButton
@@ -487,7 +490,8 @@ function GridInner<TRow extends MRT_RowData>({
                   </IconButton>
                 </Tooltip>
               ) : null}
-            </>
+              {renderCustomRowActions?.(originalRow, rowIndex)}
+            </div>
           )
         }
       : undefined,

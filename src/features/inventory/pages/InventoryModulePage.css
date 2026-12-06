@@ -1,10 +1,14 @@
 .inventory-page {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
   min-height: 100vh;
   box-sizing: border-box;
   max-width: 72rem;
   margin: 0 auto;
   padding: 3rem 1.5rem 4rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 1rem;
 }

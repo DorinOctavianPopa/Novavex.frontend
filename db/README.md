@@ -3,7 +3,7 @@
 ## Inventory asset registry
 
 Run `auth_schema.sql`, `user_management_schema.sql`, then
-`inventory_schema.sql` against PostgreSQL 14 or newer for a fresh inventory
+`inventory_schema.sql` and `personnel_schema.sql` against PostgreSQL 14 or newer for a fresh inventory
 schema. Assets use generated bigint IDs. Existing UUID-based inventory
 schemas are rejected; this script does not migrate them or their audit links.
 Existing `assets.unit_code` values are discarded when the column is dropped;
@@ -13,7 +13,18 @@ must be removed explicitly first, and its grants must be restored afterward.
 The script seeds `asset_classifications` from the 599 rows of the `Clasificare`
 worksheet. `assets.classification_id` references its workbook ID; it is
 unrelated to the legacy `assets.classification` enum. Other lookup IDs remain
-external codes. Seed rows already present are not overwritten on reruns.
+external codes. Classification IDs are generated integers; seed rows retain
+their workbook IDs and are not overwritten on reruns. The identity sequence is
+advanced past seeded and existing IDs without moving it backwards.
+
+Existing text classification IDs are migrated to integers only when every ID
+is a canonical decimal integer within the 32-bit range. Reconcile non-numeric,
+out-of-range, or non-canonical IDs (such as `001`) and their references before
+running the script. Numeric unmatched asset references remain in place. The
+migration recreates `asset_registry` when it contains `classification_id`;
+remove dependent objects first and restore view grants afterward. Other
+dependencies on the changed columns must be handled explicitly. The script
+runs in a transaction and rolls back if migration fails.
 
 The foreign key is installed `NOT VALID` to preserve existing unmatched IDs;
 new and changed classification IDs must exist. Find existing mismatches with:
@@ -28,6 +39,43 @@ After resolving mismatches, enforce it for all rows with
 `ALTER TABLE assets VALIDATE CONSTRAINT fk_assets_classification_id;`.
 Date-valued workbook codes and family values are preserved as ISO text, not
 reconstructed. Literal `NULL` text in the workbook remains text.
+
+Units of measure are a global lookup in `inventory_units`. The directed
+`inventory_unit_conversions` table stores a positive decimal multiplier:
+target quantity = source quantity × factor. Reverse conversions are separate
+entries; the application does not automatically calculate conversions.
+`assets.unit_of_measure_id` remains text for API compatibility. Its foreign
+key is installed `NOT VALID` so unmatched legacy IDs survive, while new and
+changed IDs must exist. Generated IDs start above existing numeric asset unit
+IDs to avoid accidentally assigning an unmatched legacy ID to a new unit.
+Deleting a unit referenced by any asset or conversion is prohibited.
+If a legacy ID is `2147483647`, reconcile it before creating new units because
+the integer identity sequence cannot advance past that value.
+The frontend derives the units endpoint from `VITE_ASSETS_API_BASE_URL` when it
+ends in `/assets`; set `VITE_UNITS_API_BASE_URL` explicitly for other layouts.
+
+`personnel_schema.sql` creates the organization-specific `inventory_personnel`
+catalog and the composite foreign key for `assets.custodian_id`. The asset field
+remains text; the foreign key is `NOT VALID` to preserve unmatched legacy IDs
+while requiring new and changed values to belong to the asset's organization.
+Generated IDs start above existing numeric custodian IDs to avoid accidental
+matches. If a legacy ID is `2147483647`, reconcile it before creating personnel.
+Assigned personnel cannot be deleted. Reconcile unmatched rows before running
+`ALTER TABLE assets VALIDATE CONSTRAINT fk_assets_custodian_id`.
+The frontend derives the personnel endpoint from `VITE_ASSETS_API_BASE_URL`
+when it ends in `/assets`; set `VITE_PERSONNEL_API_BASE_URL` for other layouts.
+
+Run `document_schema.sql` after `inventory_schema.sql` to create organization-
+scoped document snapshots and a global document-type lookup. Type IDs are the
+workbook's `IDMod`; `IDTipDocument` is retained separately on each document.
+Historical rows with `IDMod = 0` have no matching type and can use a null
+document type while `legacy_mode_id` retains the original zero. The separate asset reference must belong to the same
+organization; `legacy_asset_id` preserves the workbook's `IDMijlocFix`.
+The script seeds the nine workbook types without overwriting existing IDs and
+does not import document rows. Saving or deleting a document does not modify
+an asset; asset updates will be implemented separately.
+The frontend derives the documents endpoint from `VITE_ASSETS_API_BASE_URL`
+when it ends in `/assets`; set `VITE_DOCUMENTS_API_BASE_URL` for other layouts.
 
 Deploy the matching inventory API and frontend together after applying the
 script: asset IDs and the previous classification/status API contract changed.
