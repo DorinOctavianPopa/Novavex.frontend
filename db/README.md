@@ -77,6 +77,58 @@ an asset; asset updates will be implemented separately.
 The frontend derives the documents endpoint from `VITE_ASSETS_API_BASE_URL`
 when it ends in `/assets`; set `VITE_DOCUMENTS_API_BASE_URL` for other layouts.
 
+### PDF invoice processing
+
+Run `document_pdf_schema.sql` after `auth_schema.sql` and
+`user_management_schema.sql`. It creates the separate, organization-scoped
+`inventory_document_pdfs` table. The original PDF (`bytea`), extracted text,
+Mistral result (`jsonb`), model, uploader, status and failure message are stored
+in the same row. The matching script is also included in the ASP.NET backend.
+
+The Documents page's **Upload PDF** action posts multipart form data (`file`)
+to `POST /api/inventory/documents/pdfs?organizationId=<uuid>` using the existing
+Bearer token. It requires inventory write permission and active membership in
+the selected organization. `GET /api/inventory/documents/pdfs/<id>?organizationId=<uuid>`
+returns the saved text, JSON, status and error under inventory read permission.
+These uploads do not create inventory snapshots or update assets.
+
+Configure `Mistral__ApiKey` and `Mistral__Model` as backend environment variables
+(or `Mistral:ApiKey` / `Mistral:Model` through ASP.NET user secrets). Choose a
+chat model supporting JSON mode and a context large enough for the document
+plus the 16,000-token output budget. Never put the API key in frontend variables.
+PdfPig 0.1.16 is a free Apache-2.0 library; Mistral API usage may incur charges.
+Only extracted text is sent to Mistral, after the user confirms the upload.
+Ensure the document is authorized for external processing and apply appropriate
+database access, backup encryption and retention policies.
+
+Limits: 10 MiB, 100 pages, 120,000 extracted characters, a three-minute Mistral
+timeout and a 2 MiB response. Oversized input is rejected rather than truncated.
+Pages without a text layer (scans) are rendered with PDFium (Docnet.Core) and
+read locally by the free Tesseract OCR engine (default languages `ron+eng`); page
+images are never sent to Mistral. At most 20 scanned pages are OCRed per upload,
+with a two-minute timeout per page. Install Tesseract plus the `ron` and `eng`
+language data on the backend host (see the backend `db/INVENTORY_API.md`). OCR
+accuracy depends on scan quality. Password-protected or
+unreadable PDFs fail explicitly. The PDF is committed before extraction, and
+text before calling Mistral, so processing failures preserve existing stages.
+The error response includes the saved PDF ID; failed uploads remain queryable.
+An interrupted server/database can leave an `uploaded` or `text_extracted` row;
+processing is synchronous, with no background recovery or automatic retries.
+Re-uploading creates a new row.
+
+In development, browser console debug logs (`[api] PDF ...`) show upload size,
+timing, response validation checks, extracted character/item counts and HTTP
+failure status. Enable the console's Debug/Verbose level to view them. These
+logs exclude tokens, file names, document text and JSON contents.
+
+JSON includes document type/number/date, issuer, recipient, currency, totals,
+all detailed line items and other relevant invoice information. Missing values
+are null, amounts are requested as decimal strings, and truncated/invalid
+responses are rejected. JSON structure is validated, but AI accuracy and item
+completeness still require human review before accounting use.
+Environment=Mistral**ApiKey=mstrl_Jpz85uE2W1nDQtVhW0UYoc31ttY49Wgi_0rDXol
+Environment=Mistral**Model=mistral-small-latest
+
 Deploy the matching inventory API and frontend together after applying the
 script: asset IDs and the previous classification/status API contract changed.
 
@@ -98,17 +150,17 @@ baseline migration.
 
 ## What it creates
 
-| Concern | Tables / objects |
-| --- | --- |
-| Core identity | `users`, `user_attributes` (ABAC: tenant, region, department, clearance level) |
-| RBAC | `auth_role` enum, `user_roles` |
-| Scopes | `scopes`, `role_scopes`, `user_scopes`, `get_effective_scopes()` |
-| Sessions | `refresh_tokens` (hashed, httpOnly-cookie backed); access tokens are short-lived JWTs and are **not** persisted |
-| Sign-up MFA | `pending_sign_ups` holds submitted sign-up details until the emailed code is verified; `fn_complete_sign_up()` promotes a verified row into `users` |
-| Sign-in MFA | `mfa_challenges` (shared table, `purpose` discriminates `sign_in` vs `sign_up`) |
-| Password reset | `password_reset_tokens` |
-| Audit | `auth_audit_log` |
-| Convenience | `user_session_profile` view (roles + effective scopes per user), `cleanup_expired_auth_artifacts()` for scheduled housekeeping |
+| Concern        | Tables / objects                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core identity  | `users`, `user_attributes` (ABAC: tenant, region, department, clearance level)                                                                      |
+| RBAC           | `auth_role` enum, `user_roles`                                                                                                                      |
+| Scopes         | `scopes`, `role_scopes`, `user_scopes`, `get_effective_scopes()`                                                                                    |
+| Sessions       | `refresh_tokens` (hashed, httpOnly-cookie backed); access tokens are short-lived JWTs and are **not** persisted                                     |
+| Sign-up MFA    | `pending_sign_ups` holds submitted sign-up details until the emailed code is verified; `fn_complete_sign_up()` promotes a verified row into `users` |
+| Sign-in MFA    | `mfa_challenges` (shared table, `purpose` discriminates `sign_in` vs `sign_up`)                                                                     |
+| Password reset | `password_reset_tokens`                                                                                                                             |
+| Audit          | `auth_audit_log`                                                                                                                                    |
+| Convenience    | `user_session_profile` view (roles + effective scopes per user), `cleanup_expired_auth_artifacts()` for scheduled housekeeping                      |
 
 Seed data pre-populates the `dashboard:read`, `inventory:read`,
 `inventory:write`, and `financial:read` scopes with the same role mappings

@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib'
+import { ApiError, logApiDebug } from '@/lib/apiClient'
 import { documentFields } from '@/features/inventory/types/documentFields'
 import type { DocumentFields, InventoryDocument, InventoryDocumentType } from '@/features/inventory/types/documentFields'
 
@@ -49,4 +50,49 @@ export async function saveDocument(token: string, organizationId: string, fields
 
 export async function deleteDocument(token: string, organizationId: string, id: number): Promise<void> {
   await apiRequest(`${endpoint()}/${id}`, { method: 'DELETE', accessToken: token, query: { organizationId } })
+}
+
+export interface ProcessedPdf {
+  id: string
+  fileName: string
+  extractedText: string
+  result: Record<string, unknown>
+}
+
+export async function uploadDocumentPdf(token: string, organizationId: string, file: File): Promise<ProcessedPdf> {
+  const startedAt = performance.now()
+  logApiDebug('PDF upload started', { fileSizeBytes: file.size, fileType: file.type })
+  try {
+    const body = new FormData()
+    body.append('file', file)
+    const result = await apiRequest<unknown>(`${endpoint()}/pdfs`, {
+      method: 'POST', accessToken: token, query: { organizationId }, body,
+    })
+    logApiDebug('PDF response received', { durationMs: Math.round(performance.now() - startedAt) })
+    if (!isRecord(result) || typeof result.id !== 'string' || typeof result.fileName !== 'string' ||
+      typeof result.extractedText !== 'string' || !isRecord(result.result)) {
+      logApiDebug('PDF response validation failed', {
+        isObject: isRecord(result),
+        hasValidId: isRecord(result) && typeof result.id === 'string',
+        hasValidFileName: isRecord(result) && typeof result.fileName === 'string',
+        hasValidExtractedText: isRecord(result) && typeof result.extractedText === 'string',
+        hasValidResult: isRecord(result) && isRecord(result.result),
+      })
+      throw new Error('Processed PDF response was invalid.')
+    }
+    logApiDebug('PDF processing completed', {
+      durationMs: Math.round(performance.now() - startedAt),
+      extractedTextCharacters: result.extractedText.length,
+      resultFieldCount: Object.keys(result.result).length,
+      lineItemCount: Array.isArray(result.result.lineItems) ? result.result.lineItems.length : null,
+    })
+    return { id: result.id, fileName: result.fileName, extractedText: result.extractedText, result: result.result }
+  } catch (cause: unknown) {
+    logApiDebug('PDF upload failed', {
+      durationMs: Math.round(performance.now() - startedAt),
+      errorType: cause instanceof Error ? cause.name : typeof cause,
+      status: cause instanceof ApiError ? cause.status : undefined,
+    })
+    throw cause
+  }
 }

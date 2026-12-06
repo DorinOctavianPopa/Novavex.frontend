@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import DeleteIcon from '@mui/icons-material/Delete'
 import EditIcon from '@mui/icons-material/Edit'
+import UploadFileIcon from '@mui/icons-material/UploadFile'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -19,7 +20,8 @@ import type { GridColumn } from '@/components'
 import { ConfirmActionDialog } from '@/components/ConfirmActionDialog'
 import { useAppContext } from '@/context'
 import { fetchAssetsForPrint, fetchInventoryOrganizations } from '@/features/inventory/api/assetsApi'
-import { deleteDocument, fetchDocuments, fetchDocumentTypes, saveDocument } from '@/features/inventory/api/documentsApi'
+import { deleteDocument, fetchDocuments, fetchDocumentTypes, saveDocument, uploadDocumentPdf } from '@/features/inventory/api/documentsApi'
+import type { ProcessedPdf } from '@/features/inventory/api/documentsApi'
 import { documentFields } from '@/features/inventory/types/documentFields'
 import type { DocumentFields, DocumentForm, InventoryDocument } from '@/features/inventory/types/documentFields'
 import { useApiQuery } from '@/hooks'
@@ -57,6 +59,27 @@ export function DocumentPage() {
   const [pendingDelete, setPendingDelete] = useState<InventoryDocument | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [pdfOpen, setPdfOpen] = useState(false)
+  const [pdfFile, setPdfFile] = useState<File | null>(null)
+  const [processedPdf, setProcessedPdf] = useState<ProcessedPdf | null>(null)
+
+  async function processPdf() {
+    if (!pdfFile) {
+      setError(t('inventoryPage.documents.pdfChoose'))
+      return
+    }
+    setIsBusy(true)
+    setError(null)
+    setProcessedPdf(null)
+    try {
+      setProcessedPdf(await uploadDocumentPdf(token, organizationId, pdfFile))
+      setPdfFile(null)
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setIsBusy(false)
+    }
+  }
 
   async function run(operation: () => Promise<void>, onSuccess: () => void) {
     setIsBusy(true)
@@ -105,14 +128,16 @@ export function DocumentPage() {
     {documents.error ? <Alert severity="error" action={<Button color="inherit" onClick={documents.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.documents.loadFailed')} {documents.error}</Alert> : null}
     {error ? <Alert severity="error" onClose={() => { setError(null) }}>{error}</Alert> : null}
     <TextField select size="small" sx={{ minWidth: 200, maxWidth: 350 }} label={t('inventoryPage.registry.organization')}
-      value={organizationId} disabled={organizations.isLoading || isBusy || open}
+      value={organizationId} disabled={organizations.isLoading || isBusy || open || pdfOpen}
       onChange={(event) => { setOrganizationId(event.target.value); setError(null) }}>
       <MenuItem value="">{t('inventoryPage.registry.selectOrganization')}</MenuItem>
       {organizations.data?.map((organization) => <MenuItem key={organization.id} value={organization.id}>{organization.name}</MenuItem>)}
     </TextField>
-    {canWrite && organizationId ? <Box><Button variant="contained"
+    {canWrite && organizationId ? <Box sx={{ display: 'flex', gap: 1 }}><Button variant="contained"
       disabled={isBusy || assets.isLoading || types.isLoading || !!assets.error || !!types.error}
-      onClick={() => { setEditing(null); setForm(toForm()); setError(null); setOpen(true) }}>{t('inventoryPage.documents.add')}</Button></Box> : null}
+      onClick={() => { setEditing(null); setForm(toForm()); setError(null); setOpen(true) }}>{t('inventoryPage.documents.add')}</Button>
+      <Button variant="outlined" startIcon={<UploadFileIcon />} disabled={isBusy}
+        onClick={() => { setPdfFile(null); setProcessedPdf(null); setError(null); setPdfOpen(true) }}>{t('inventoryPage.documents.pdfUpload')}</Button></Box> : null}
     {organizationId ? <Grid<InventoryDocument> key={`documents-${organizationId}-${documents.version}`}
       columns={columns} defaultData={documents.data ?? []} getRowKey={(document) => document.id}
       isLoading={documents.isLoading} loadingMessage={t('common.loading')} emptyMessage={t('inventoryPage.documents.empty')}
@@ -161,6 +186,35 @@ export function DocumentPage() {
         <DialogActions><Button disabled={isBusy} onClick={() => { setOpen(false) }}>{t('common.cancel')}</Button>
           <Button type="submit" variant="contained" disabled={isBusy}>{t('common.save')}</Button></DialogActions>
       </Box>
+    </Dialog>
+    <Dialog open={pdfOpen} onClose={() => { if (!isBusy) setPdfOpen(false) }} maxWidth="md" fullWidth>
+      <DialogTitle>{t('inventoryPage.documents.pdfUpload')}</DialogTitle>
+      <DialogContent>
+        <Alert severity="info" sx={{ mb: 2 }}>{t('inventoryPage.documents.pdfNotice')}</Alert>
+        {error ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
+        {!processedPdf ? <input type="file" accept=".pdf,application/pdf" disabled={isBusy}
+          aria-label={t('inventoryPage.documents.pdfChoose')} onChange={(event) => {
+            const file = event.target.files?.[0] ?? null
+            setPdfFile(null)
+            setError(null)
+            if (file && (!/\.pdf$/i.test(file.name) || file.size === 0 || file.size > 10 * 1024 * 1024)) {
+              setError(t('inventoryPage.documents.pdfInvalid'))
+              event.target.value = ''
+              return
+            }
+            setPdfFile(file)
+          }} /> : <>
+          <Alert severity="success">{t('inventoryPage.documents.pdfSaved', { id: processedPdf.id, fileName: processedPdf.fileName })}</Alert>
+          <Box component="pre" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 400, overflow: 'auto' }}>
+            {JSON.stringify(processedPdf.result, null, 2)}
+          </Box>
+        </>}
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={isBusy} onClick={() => { setPdfOpen(false); setError(null) }}>{t('common.close')}</Button>
+        {!processedPdf ? <Button variant="contained" disabled={isBusy || !pdfFile}
+          onClick={() => { void processPdf() }}>{t(isBusy ? 'inventoryPage.documents.pdfProcessing' : 'inventoryPage.documents.pdfProcess')}</Button> : null}
+      </DialogActions>
     </Dialog>
     <ConfirmActionDialog open={pendingDelete !== null} title={t('inventoryPage.units.deleteTitle')}
       message={t('inventoryPage.documents.deleteConfirm')} confirmLabel={t('inventoryPage.units.delete')}

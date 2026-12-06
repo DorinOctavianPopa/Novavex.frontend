@@ -24,7 +24,7 @@ export interface ApiRequestOptions {
   readonly signal?: AbortSignal;
 }
 
-function logApiDebug(message: string, details?: unknown) {
+export function logApiDebug(message: string, details?: unknown) {
   if (import.meta.env.DEV) {
     console.debug(`[api] ${message}`, details ?? "");
   }
@@ -80,7 +80,8 @@ export async function apiRequest<T>(
 
   const headers: Record<string, string> = {};
 
-  if (body !== undefined) {
+  const isFormData = body instanceof FormData;
+  if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -91,7 +92,7 @@ export async function apiRequest<T>(
   const response = await fetch(target, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     signal,
   });
 
