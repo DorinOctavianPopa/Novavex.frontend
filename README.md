@@ -66,6 +66,21 @@ src/features/inventory/
 
 Only the public contract is exported from each feature barrel. For example, `src/features/inventory/index.ts` exposes the page component and public types while keeping internals private to the module.
 
+For record add/edit dialogs, `RecordFormCard` from `@/components` renders a
+responsive grid from `RecordFormField` descriptors. Each descriptor supplies
+the field name, label, type, value and change handler, and can configure
+visibility, read-only state, column spans, display order, and validation.
+Set `order` to a number to control field placement (lower values first).
+Omitted orders default to the field's zero-based array index; equal orders
+preserve array order. Rendering and keyboard navigation follow this order
+without changing the supplied array. Supported types are
+text, number, date, email, select, and checkbox. Native validation rules are
+applied to the input; `validation.validate` can return a localized error string
+to block submission. Hidden, disabled, and read-only fields are not custom
+validated. The calling page owns field state and persistence; pass `isBusy` to
+prevent closing or resubmitting while saving. The document page shows an
+example.
+
 The asset registry's **Print / Save as PDF** action prints all saved assets
 matching the applied filters, not just the current page. All registry columns
 are split into sections, with inventory number and name repeated for each

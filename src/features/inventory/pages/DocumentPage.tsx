@@ -15,8 +15,8 @@ import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
 import { useTranslation } from 'react-i18next'
 
-import { Grid } from '@/components'
-import type { GridColumn } from '@/components'
+import { Grid, RecordFormCard } from '@/components'
+import type { GridColumn, RecordFormField } from '@/components'
 import { ConfirmActionDialog } from '@/components/ConfirmActionDialog'
 import { useAppContext } from '@/context'
 import { fetchAssetsForPrint, fetchInventoryOrganizations } from '@/features/inventory/api/assetsApi'
@@ -119,6 +119,35 @@ export function DocumentPage() {
     })),
   ]
 
+  const formFields: RecordFormField[] = documentFields.map(({ key, kind }) => {
+    const label = t(`inventoryPage.documents.fields.${key}`)
+    const value = form[key]
+    const onChange = (newValue: string) => {
+      setForm((current) => ({ ...current, [key]: newValue,
+        ...(kind === 'type' && newValue ? { legacyModeId: newValue, legacyTypeId: String(types.data?.find((item) => String(item.id) === newValue)?.legacyTypeId ?? current.legacyTypeId) } : {}),
+      }))
+    }
+    if (kind === 'asset' || kind === 'type' || kind === 'boolean') {
+      const options = [{ value: '', label: '—' }]
+      if (kind === 'asset') {
+        if (value && !assets.data?.some((asset) => asset.id === value)) options.push({ value, label: value })
+        options.push(...(assets.data ?? []).map((asset) => ({ value: asset.id, label: `${asset.inventoryNumber} - ${asset.name}` })))
+      } else if (kind === 'type') {
+        options.push(...(types.data ?? []).map((item) => ({ value: String(item.id), label: `${item.name} (${item.legacyTypeId})` })))
+      } else {
+        options.push({ value: 'true', label: t('inventoryPage.registry.yes') }, { value: 'false', label: t('inventoryPage.registry.no') })
+      }
+      return { name: key, label, value, onChange, type: 'select', options, order: kind === 'type' ? -1 : undefined }
+    }
+    return {
+      name: key, label, value, onChange, type: kind === 'integer' ? 'number' : kind === 'date' ? 'date' : 'text',
+      visible: key !== 'unitCode',
+      validation: kind === 'integer' ? { step: 1, min: -2147483648, max: 2147483647 }
+        : kind === 'decimal' ? { pattern: '-?[0-9]+(\\.[0-9]+)?' } : undefined,
+      inputMode: kind === 'decimal' ? 'decimal' : undefined,
+    }
+  })
+
   return <section className="asset-registry" aria-label={t('inventoryPage.documents.title')}>
     <div><h2 className="asset-registry__title">{t('inventoryPage.documents.title')}</h2>
       <p className="asset-registry__description">{t('inventoryPage.documents.description')}</p></div>
@@ -149,44 +178,12 @@ export function DocumentPage() {
         <Tooltip title={t('inventoryPage.units.delete')}><span><IconButton size="small" color="error" disabled={isBusy}
           aria-label={t('inventoryPage.units.delete')} onClick={() => { setPendingDelete(document) }}><DeleteIcon fontSize="small" /></IconButton></span></Tooltip>
       </> : undefined} /> : null}
-    <Dialog open={open} onClose={() => { if (!isBusy) setOpen(false) }} maxWidth="lg" fullWidth>
-      <Box component="form" onSubmit={(event) => {
-        event.preventDefault()
+    <RecordFormCard open={open} title={t(editing ? 'inventoryPage.documents.edit' : 'inventoryPage.documents.add')} fields={formFields}
+      error={error} isBusy={isBusy} cancelLabel={t('common.cancel')} saveLabel={t('common.save')}
+      onCancel={() => { setOpen(false) }}
+      onSave={() => {
         void run(() => saveDocument(token, organizationId, toFields(form), editing?.id), () => { setOpen(false); setEditing(null) })
-      }}>
-        <DialogTitle>{t(editing ? 'inventoryPage.documents.edit' : 'inventoryPage.documents.add')}</DialogTitle>
-        <DialogContent>
-          {error ? <Alert severity="error">{error}</Alert> : null}
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, pt: 1 }}>
-            {documentFields.map(({ key, kind }) => {
-              const label = t(`inventoryPage.documents.fields.${key}`)
-              const value = form[key]
-              const change = (newValue: string) => {
-                setForm((current) => ({ ...current, [key]: newValue,
-                  ...(kind === 'type' && newValue ? { legacyModeId: newValue, legacyTypeId: String(types.data?.find((item) => String(item.id) === newValue)?.legacyTypeId ?? current.legacyTypeId) } : {}),
-                }))
-              }
-              if (kind === 'asset' || kind === 'type' || kind === 'boolean') return <TextField select key={key} size="small"
-                sx={{ minWidth: 220 }} label={label} value={value} disabled={isBusy} onChange={(event) => { change(event.target.value) }}>
-                <MenuItem value="">—</MenuItem>
-                {kind === 'asset' && value && !assets.data?.some((asset) => asset.id === value) ? <MenuItem value={value}>{value}</MenuItem> : null}
-                {kind === 'asset' ? assets.data?.map((asset) => <MenuItem key={asset.id} value={asset.id}>{asset.inventoryNumber} - {asset.name}</MenuItem>) : null}
-                {kind === 'type' ? types.data?.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.name} ({item.legacyTypeId})</MenuItem>) : null}
-                {kind === 'boolean' ? [<MenuItem key="true" value="true">{t('inventoryPage.registry.yes')}</MenuItem>, <MenuItem key="false" value="false">{t('inventoryPage.registry.no')}</MenuItem>] : null}
-              </TextField>
-              return <TextField key={key} size="small" label={label} value={value} disabled={isBusy}
-                type={kind === 'date' ? 'date' : kind === 'integer' ? 'number' : 'text'}
-                slotProps={{ inputLabel: { shrink: kind === 'date' || undefined }, htmlInput: kind === 'integer'
-                  ? { step: 1, min: -2147483648, max: 2147483647 } : kind === 'decimal'
-                    ? { pattern: '-?[0-9]+(\\.[0-9]+)?', inputMode: 'decimal' } : undefined }}
-                onChange={(event) => { change(event.target.value) }} />
-            })}
-          </Box>
-        </DialogContent>
-        <DialogActions><Button disabled={isBusy} onClick={() => { setOpen(false) }}>{t('common.cancel')}</Button>
-          <Button type="submit" variant="contained" disabled={isBusy}>{t('common.save')}</Button></DialogActions>
-      </Box>
-    </Dialog>
+      }} />
     <Dialog open={pdfOpen} onClose={() => { if (!isBusy) setPdfOpen(false) }} maxWidth="md" fullWidth>
       <DialogTitle>{t('inventoryPage.documents.pdfUpload')}</DialogTitle>
       <DialogContent>
