@@ -119,7 +119,11 @@ export function DocumentPage() {
     })),
   ]
 
+  const visibleDocumentFields = documentFields.filter(({ key }) => key !== 'unitCode')
   const formFields: RecordFormField[] = documentFields.map(({ key, kind }) => {
+    const visible = key !== 'unitCode'
+    const visibleFieldIndex = visibleDocumentFields.findIndex((field) => field.key === key)
+    const tabId = visibleFieldIndex < 10 ? 'first' : visibleFieldIndex < 20 ? 'second' : 'remaining'
     const label = t(`inventoryPage.documents.fields.${key}`)
     const value = form[key]
     const onChange = (newValue: string) => {
@@ -137,11 +141,11 @@ export function DocumentPage() {
       } else {
         options.push({ value: 'true', label: t('inventoryPage.registry.yes') }, { value: 'false', label: t('inventoryPage.registry.no') })
       }
-      return { name: key, label, value, onChange, type: 'select', options, order: kind === 'type' ? -1 : undefined }
+      return { name: key, label, value, onChange, visible, tabId, type: 'select', options, order: kind === 'type' ? -1 : undefined }
     }
     return {
       name: key, label, value, onChange, type: kind === 'integer' ? 'number' : kind === 'date' ? 'date' : 'text',
-      visible: key !== 'unitCode',
+      visible, tabId,
       validation: kind === 'integer' ? { step: 1, min: -2147483648, max: 2147483647 }
         : kind === 'decimal' ? { pattern: '-?[0-9]+(\\.[0-9]+)?' } : undefined,
       inputMode: kind === 'decimal' ? 'decimal' : undefined,
@@ -179,6 +183,11 @@ export function DocumentPage() {
           aria-label={t('inventoryPage.units.delete')} onClick={() => { setPendingDelete(document) }}><DeleteIcon fontSize="small" /></IconButton></span></Tooltip>
       </> : undefined} /> : null}
     <RecordFormCard open={open} title={t(editing ? 'inventoryPage.documents.edit' : 'inventoryPage.documents.add')} fields={formFields}
+      tabs={[
+        { id: 'first', label: t('inventoryPage.documents.tabs.first') },
+        { id: 'second', label: t('inventoryPage.documents.tabs.second') },
+        { id: 'remaining', label: t('inventoryPage.documents.tabs.remaining') },
+      ]}
       error={error} isBusy={isBusy} cancelLabel={t('common.cancel')} saveLabel={t('common.save')}
       onCancel={() => { setOpen(false) }}
       onSave={() => {

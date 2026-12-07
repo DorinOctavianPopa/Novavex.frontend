@@ -81,6 +81,15 @@ validated. The calling page owns field state and persistence; pass `isBusy` to
 prevent closing or resubmitting while saving. The document page shows an
 example.
 
+Pass `tabs={[{ id: 'general', label: 'General' }, { id: 'details', label: 'Details' }]}`
+to `RecordFormCard` and set `tabId: 'details'` on a field descriptor to choose
+its tab. Tab array order determines display order; labels can be localized
+text or React nodes. Fields without `tabId` use the first tab. Tab IDs must be
+unique and field tab IDs must match a configured tab. Without tabs, all visible
+fields share the original grid. Switching tabs preserves values, and saving
+validates all tabs and opens a tab containing an invalid field. Opening
+the dialog starts on the first tab.
+
 The asset registry's **Print / Save as PDF** action prints all saved assets
 matching the applied filters, not just the current page. All registry columns
 are split into sections, with inventory number and name repeated for each

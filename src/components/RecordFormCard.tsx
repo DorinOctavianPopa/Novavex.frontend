@@ -13,11 +13,20 @@ import FormControl from '@mui/material/FormControl'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import FormHelperText from '@mui/material/FormHelperText'
 import MenuItem from '@mui/material/MenuItem'
+import Tab from '@mui/material/Tab'
+import Tabs from '@mui/material/Tabs'
 import TextField from '@mui/material/TextField'
+
+export interface RecordFormTab {
+  readonly id: string
+  readonly label: ReactNode
+}
 
 interface RecordFormFieldBase {
   readonly name: string
   readonly label: ReactNode
+  /** Defaults to the first tab when tabs are configured. */
+  readonly tabId?: string
   /** Lower values display first; defaults to the field's zero-based array index. */
   readonly order?: number
   readonly visible?: boolean
@@ -64,6 +73,7 @@ export interface RecordFormCardProps {
   readonly open: boolean
   readonly title: ReactNode
   readonly fields: ReadonlyArray<RecordFormField>
+  readonly tabs?: ReadonlyArray<RecordFormTab>
   readonly cancelLabel: ReactNode
   readonly saveLabel: ReactNode
   readonly error?: ReactNode
@@ -75,15 +85,17 @@ export interface RecordFormCardProps {
 }
 
 export function RecordFormCard({
-  open, title, fields, cancelLabel, saveLabel, error, isBusy = false,
+  open, title, fields, tabs = [], cancelLabel, saveLabel, error, isBusy = false,
   isSaveDisabled = false, maxWidth = 'lg', onCancel, onSave,
 }: RecordFormCardProps) {
   const titleId = useId()
+  const [selectedTabId, setSelectedTabId] = useState<string>()
   const [showValidationErrors, setShowValidationErrors] = useState(false)
   const [previousOpen, setPreviousOpen] = useState(open)
   if (open !== previousOpen) {
     setPreviousOpen(open)
     setShowValidationErrors(false)
+    setSelectedTabId(undefined)
   }
 
   const visibleFields = fields
@@ -91,6 +103,15 @@ export function RecordFormCard({
     .filter(({ field }) => field.visible !== false)
     .sort((left, right) => left.order - right.order)
     .map(({ field }) => field)
+  const activeTabId = tabs.find((tab) => tab.id === selectedTabId)?.id ?? tabs[0]?.id
+  const fieldTabId = (field: RecordFormField) => tabs.length ? field.tabId ?? tabs[0].id : undefined
+  const tabIds = new Set(tabs.map((tab) => tab.id))
+  if (tabIds.size !== tabs.length) throw new Error('RecordFormCard tab IDs must be unique.')
+  for (const field of visibleFields) {
+    if (tabs.length && field.tabId !== undefined && !tabIds.has(field.tabId)) {
+      throw new Error(`RecordFormCard field "${field.name}" references unknown tab "${field.tabId}".`)
+    }
+  }
   const validationErrors = new Map<string, string>()
   for (const field of visibleFields) {
     if (field.disabled || field.readOnly || isBusy) continue
@@ -101,22 +122,45 @@ export function RecordFormCard({
   }
 
   return <Dialog open={open} onClose={isBusy ? undefined : onCancel} maxWidth={maxWidth} fullWidth aria-labelledby={titleId}>
-    <Box component="form" onSubmit={(event) => {
+    <Box component="form" noValidate onSubmit={(event) => {
       event.preventDefault()
       if (isBusy || isSaveDisabled) return
       setShowValidationErrors(true)
-      if (validationErrors.size === 0) onSave()
+      const invalidInput = Array.from(event.currentTarget.elements).find((element) =>
+        (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement)
+        && element.willValidate && !element.validity.valid)
+      if (invalidInput instanceof HTMLInputElement || invalidInput instanceof HTMLTextAreaElement || invalidInput instanceof HTMLSelectElement) {
+        const field = visibleFields.find((item) => item.name === invalidInput.name)
+        if (field) setSelectedTabId(fieldTabId(field))
+        requestAnimationFrame(() => { invalidInput.reportValidity() })
+        return
+      }
+      const invalidField = visibleFields.find((field) => validationErrors.has(field.name))
+      if (invalidField) {
+        setSelectedTabId(fieldTabId(invalidField))
+        return
+      }
+      onSave()
     }}>
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>
         {error ? <Alert severity="error">{error}</Alert> : null}
+        {tabs.length ? <Tabs value={activeTabId} onChange={(_, value: string) => { setSelectedTabId(value) }}
+          variant="scrollable" scrollButtons="auto" aria-labelledby={titleId}>
+          {tabs.map((tab, index) => <Tab key={tab.id} value={tab.id} label={tab.label}
+            id={`${titleId}-tab-${index}`} aria-controls={`${titleId}-panel-${index}`} />)}
+        </Tabs> : null}
+        {(tabs.length ? tabs : [undefined]).map((tab, index) => <Box key={tab?.id ?? 'fields'}
+          role={tab ? 'tabpanel' : undefined} id={tab ? `${titleId}-panel-${index}` : undefined}
+          aria-labelledby={tab ? `${titleId}-tab-${index}` : undefined}
+          hidden={!!tab && tab.id !== activeTabId}>
         <Box sx={{
           display: 'grid',
           gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' },
           gap: 2,
           pt: 1,
         }}>
-          {visibleFields.map((field) => {
+          {visibleFields.filter((field) => !tab || fieldTabId(field) === tab.id).map((field) => {
             const fieldError = showValidationErrors ? validationErrors.get(field.name) : undefined
             const disabled = isBusy || field.disabled
             const layout = {
@@ -151,6 +195,7 @@ export function RecordFormCard({
               onChange={(event) => { field.onChange(event.target.value) }} />
           })}
         </Box>
+        </Box>)}
       </DialogContent>
       <DialogActions>
         <Button disabled={isBusy} onClick={onCancel}>{cancelLabel}</Button>

@@ -471,6 +471,11 @@ const resources = {
           id: "ID",
           add: "Add document",
           edit: "Edit document",
+          tabs: {
+            first: "Fields 1-10",
+            second: "Fields 11-20",
+            remaining: "Remaining fields",
+          },
           empty: "No documents have been created.",
           loadFailed: "Documents could not be loaded.",
           typesLoadFailed: "Document types could not be loaded.",
@@ -1362,6 +1367,11 @@ const resources = {
           id: "ID",
           add: "Adaugă document",
           edit: "Editează documentul",
+          tabs: {
+            first: "Câmpurile 1-10",
+            second: "Câmpurile 11-20",
+            remaining: "Câmpurile rămase",
+          },
           empty: "Nu au fost create documente.",
           loadFailed: "Documentele nu au putut fi încărcate.",
           typesLoadFailed: "Tipurile de document nu au putut fi încărcate.",
