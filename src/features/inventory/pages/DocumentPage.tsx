@@ -1,233 +1,600 @@
-import { useCallback, useState } from 'react'
-import DeleteIcon from '@mui/icons-material/Delete'
-import EditIcon from '@mui/icons-material/Edit'
-import UploadFileIcon from '@mui/icons-material/UploadFile'
-import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogTitle from '@mui/material/DialogTitle'
-import IconButton from '@mui/material/IconButton'
-import MenuItem from '@mui/material/MenuItem'
-import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
-import { useTranslation } from 'react-i18next'
+import { useCallback, useState } from "react";
+import DeleteIcon from "@mui/icons-material/Delete";
+import EditIcon from "@mui/icons-material/Edit";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
+import MenuItem from "@mui/material/MenuItem";
+import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
+import { useTranslation } from "react-i18next";
 
-import { Grid, RecordFormCard } from '@/components'
-import type { GridColumn, RecordFormField } from '@/components'
-import { ConfirmActionDialog } from '@/components/ConfirmActionDialog'
-import { useAppContext } from '@/context'
-import { fetchAssetsForPrint, fetchInventoryOrganizations } from '@/features/inventory/api/assetsApi'
-import { deleteDocument, fetchDocuments, fetchDocumentTypes, saveDocument, uploadDocumentPdf } from '@/features/inventory/api/documentsApi'
-import type { ProcessedPdf } from '@/features/inventory/api/documentsApi'
-import { documentFields } from '@/features/inventory/types/documentFields'
-import type { DocumentFields, DocumentForm, InventoryDocument } from '@/features/inventory/types/documentFields'
-import { useApiQuery } from '@/hooks'
-import { inventoryWritePolicy, isAuthorized } from '@/services'
+import { Grid, RecordFormCard } from "@/components";
+import type { GridColumn, RecordFormField } from "@/components";
+import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
+import { useAppContext } from "@/context";
+import {
+  fetchAssetsForPrint,
+  fetchInventoryOrganizations,
+} from "@/features/inventory/api/assetsApi";
+import {
+  deleteDocument,
+  fetchDocuments,
+  fetchDocumentTypes,
+  saveDocument,
+  uploadDocumentPdf,
+} from "@/features/inventory/api/documentsApi";
+import type { ProcessedPdf } from "@/features/inventory/api/documentsApi";
+import { documentFields } from "@/features/inventory/types/documentFields";
+import type {
+  DocumentFields,
+  DocumentForm,
+  InventoryDocument,
+} from "@/features/inventory/types/documentFields";
+import { useApiQuery } from "@/hooks";
+import { inventoryWritePolicy, isAuthorized } from "@/services";
+
+const documentTabLayout: Partial<
+  Record<
+    keyof DocumentFields,
+    Pick<RecordFormField, "order" | "columnSpan" | "width">
+  >
+> = {
+  documentTypeId: { order: 0, columnSpan: { sm: 2, lg: 3 }, width: 300 },
+  documentNumber: { order: 1 },
+  documentDate: { order: 2, columnSpan: { sm: 1, lg: 2 }, width: 200 },
+  commissioningDate: { order: 3 },
+  receivingCommission: { order: 4, columnSpan: { sm: 2, lg: 3 } },
+};
 
 function toForm(fields?: DocumentFields): DocumentForm {
-  return Object.fromEntries(documentFields.map(({ key }) => [key, fields?.[key] == null ? '' : String(fields[key])])) as DocumentForm
+  return Object.fromEntries(
+    documentFields.map(({ key }) => [
+      key,
+      fields?.[key] == null ? "" : String(fields[key]),
+    ]),
+  ) as DocumentForm;
 }
 
 function toFields(form: DocumentForm): DocumentFields {
-  return Object.fromEntries(documentFields.map(({ key, kind }) => {
-    const value = form[key]
-    return [key, value === '' ? null : kind === 'integer' || kind === 'type' ? Number(value)
-      : kind === 'boolean' ? value === 'true' : value]
-  })) as DocumentFields
+  return Object.fromEntries(
+    documentFields.map(({ key, kind }) => {
+      const value = form[key];
+      return [
+        key,
+        value === ""
+          ? null
+          : kind === "integer" || kind === "type"
+            ? Number(value)
+            : kind === "boolean"
+              ? value === "true"
+              : value,
+      ];
+    }),
+  ) as DocumentFields;
 }
 
 export function DocumentPage() {
-  const { t } = useTranslation()
-  const { session } = useAppContext()
-  const token = session?.accessToken ?? ''
-  const canWrite = isAuthorized(session, inventoryWritePolicy)
-  const [organizationId, setOrganizationId] = useState('')
-  const organizationsFetcher = useCallback((signal: AbortSignal) => fetchInventoryOrganizations(token, signal), [token])
-  const organizations = useApiQuery(token ? organizationsFetcher : null)
-  const typesFetcher = useCallback((signal: AbortSignal) => fetchDocumentTypes(token, signal), [token])
-  const types = useApiQuery(token ? typesFetcher : null)
-  const assetsFetcher = useCallback((signal: AbortSignal) => fetchAssetsForPrint(token, { organizationId }, signal), [token, organizationId])
-  const assets = useApiQuery(token && organizationId ? assetsFetcher : null)
-  const documentsFetcher = useCallback((signal: AbortSignal) => fetchDocuments(token, organizationId, signal), [token, organizationId])
-  const documents = useApiQuery(token && organizationId ? documentsFetcher : null)
-  const [form, setForm] = useState<DocumentForm>(() => toForm())
-  const [editing, setEditing] = useState<InventoryDocument | null>(null)
-  const [open, setOpen] = useState(false)
-  const [pendingDelete, setPendingDelete] = useState<InventoryDocument | null>(null)
-  const [isBusy, setIsBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [pdfOpen, setPdfOpen] = useState(false)
-  const [pdfFile, setPdfFile] = useState<File | null>(null)
-  const [processedPdf, setProcessedPdf] = useState<ProcessedPdf | null>(null)
+  const { t } = useTranslation();
+  const { session } = useAppContext();
+  const token = session?.accessToken ?? "";
+  const canWrite = isAuthorized(session, inventoryWritePolicy);
+  const [organizationId, setOrganizationId] = useState("");
+  const organizationsFetcher = useCallback(
+    (signal: AbortSignal) => fetchInventoryOrganizations(token, signal),
+    [token],
+  );
+  const organizations = useApiQuery(token ? organizationsFetcher : null);
+  const typesFetcher = useCallback(
+    (signal: AbortSignal) => fetchDocumentTypes(token, signal),
+    [token],
+  );
+  const types = useApiQuery(token ? typesFetcher : null);
+  const assetsFetcher = useCallback(
+    (signal: AbortSignal) =>
+      fetchAssetsForPrint(token, { organizationId }, signal),
+    [token, organizationId],
+  );
+  const assets = useApiQuery(token && organizationId ? assetsFetcher : null);
+  const documentsFetcher = useCallback(
+    (signal: AbortSignal) => fetchDocuments(token, organizationId, signal),
+    [token, organizationId],
+  );
+  const documents = useApiQuery(
+    token && organizationId ? documentsFetcher : null,
+  );
+  const [form, setForm] = useState<DocumentForm>(() => toForm());
+  const [editing, setEditing] = useState<InventoryDocument | null>(null);
+  const [open, setOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<InventoryDocument | null>(
+    null,
+  );
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [processedPdf, setProcessedPdf] = useState<ProcessedPdf | null>(null);
 
   async function processPdf() {
     if (!pdfFile) {
-      setError(t('inventoryPage.documents.pdfChoose'))
-      return
+      setError(t("inventoryPage.documents.pdfChoose"));
+      return;
     }
-    setIsBusy(true)
-    setError(null)
-    setProcessedPdf(null)
+    setIsBusy(true);
+    setError(null);
+    setProcessedPdf(null);
     try {
-      setProcessedPdf(await uploadDocumentPdf(token, organizationId, pdfFile))
-      setPdfFile(null)
+      setProcessedPdf(await uploadDocumentPdf(token, organizationId, pdfFile));
+      setPdfFile(null);
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setIsBusy(false)
+      setIsBusy(false);
     }
   }
 
   async function run(operation: () => Promise<void>, onSuccess: () => void) {
-    setIsBusy(true)
-    setError(null)
+    setIsBusy(true);
+    setError(null);
     try {
-      await operation()
-      onSuccess()
-      documents.refetch()
+      await operation();
+      onSuccess();
+      documents.refetch();
     } catch (cause: unknown) {
-      setPendingDelete(null)
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setPendingDelete(null);
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setIsBusy(false)
+      setIsBusy(false);
     }
   }
 
   function display(document: InventoryDocument, key: keyof DocumentFields) {
-    const value = document.fields[key]
-    if (value === null) return '—'
-    if (key === 'documentTypeId') {
-      const type = types.data?.find((item) => item.id === value)
-      return type ? `${type.name} (${type.legacyTypeId})` : String(value)
+    const value = document.fields[key];
+    if (value === null) return "—";
+    if (key === "documentTypeId") {
+      const type = types.data?.find((item) => item.id === value);
+      return type ? type.name : String(value);
     }
-    if (key === 'assetId') {
-      const asset = assets.data?.find((item) => item.id === value)
-      return asset ? `${asset.inventoryNumber} - ${asset.name}` : String(value)
+    if (key === "assetId") {
+      const asset = assets.data?.find((item) => item.id === value);
+      return asset ? `${asset.inventoryNumber} - ${asset.name}` : String(value);
     }
-    if (typeof value === 'boolean') return t(value ? 'inventoryPage.registry.yes' : 'inventoryPage.registry.no')
-    return String(value)
+    if (typeof value === "boolean")
+      return t(
+        value ? "inventoryPage.registry.yes" : "inventoryPage.registry.no",
+      );
+    return String(value);
   }
 
   const columns: GridColumn<InventoryDocument>[] = [
-    { key: 'id', header: t('inventoryPage.documents.id'), accessor: 'id' },
+    { key: "id", header: t("inventoryPage.documents.id"), accessor: "id" },
     ...documentFields.map(({ key }) => ({
-      key, header: t(`inventoryPage.documents.fields.${key}`), width: '12rem',
+      key,
+      header: t(`inventoryPage.documents.fields.${key}`),
+      width: "12rem",
       render: (document: InventoryDocument) => display(document, key),
     })),
-  ]
+  ];
 
-  const visibleDocumentFields = documentFields.filter(({ key }) => key !== 'unitCode')
+  const visibleDocumentFields = documentFields.filter(
+    ({ key }) => key !== "unitCode",
+  );
   const formFields: RecordFormField[] = documentFields.map(({ key, kind }) => {
-    const visible = key !== 'unitCode'
-    const visibleFieldIndex = visibleDocumentFields.findIndex((field) => field.key === key)
-    const tabId = visibleFieldIndex < 10 ? 'first' : visibleFieldIndex < 20 ? 'second' : 'remaining'
-    const label = t(`inventoryPage.documents.fields.${key}`)
-    const value = form[key]
+    const visible = key !== "unitCode";
+    const visibleFieldIndex = visibleDocumentFields.findIndex(
+      (field) => field.key === key,
+    );
+    const layout = documentTabLayout[key];
+    const tabId = layout
+      ? "document"
+      : visibleFieldIndex < 20
+        ? "general"
+        : visibleFieldIndex < 30
+          ? "accounts"
+          : "workplace";
+
+    const label = t(`inventoryPage.documents.fields.${key}`);
+    const value = form[key];
     const onChange = (newValue: string) => {
-      setForm((current) => ({ ...current, [key]: newValue,
-        ...(kind === 'type' && newValue ? { legacyModeId: newValue, legacyTypeId: String(types.data?.find((item) => String(item.id) === newValue)?.legacyTypeId ?? current.legacyTypeId) } : {}),
-      }))
-    }
-    if (kind === 'asset' || kind === 'type' || kind === 'boolean') {
-      const options = [{ value: '', label: '—' }]
-      if (kind === 'asset') {
-        if (value && !assets.data?.some((asset) => asset.id === value)) options.push({ value, label: value })
-        options.push(...(assets.data ?? []).map((asset) => ({ value: asset.id, label: `${asset.inventoryNumber} - ${asset.name}` })))
-      } else if (kind === 'type') {
-        options.push(...(types.data ?? []).map((item) => ({ value: String(item.id), label: `${item.name} (${item.legacyTypeId})` })))
+      setForm((current) => ({
+        ...current,
+        [key]: newValue,
+      }));
+    };
+    if (kind === "asset" || kind === "type" || kind === "boolean") {
+      const options = [{ value: "", label: "—" }];
+      if (kind === "asset") {
+        if (value && !assets.data?.some((asset) => asset.id === value))
+          options.push({ value, label: value });
+        options.push(
+          ...(assets.data ?? []).map((asset) => ({
+            value: asset.id,
+            label: `${asset.inventoryNumber} - ${asset.name}`,
+          })),
+        );
+      } else if (kind === "type") {
+        options.push(
+          ...(types.data ?? []).map((item) => ({
+            value: String(item.id),
+            label: item.name,
+          })),
+        );
       } else {
-        options.push({ value: 'true', label: t('inventoryPage.registry.yes') }, { value: 'false', label: t('inventoryPage.registry.no') })
+        options.push(
+          { value: "true", label: t("inventoryPage.registry.yes") },
+          { value: "false", label: t("inventoryPage.registry.no") },
+        );
       }
-      return { name: key, label, value, onChange, visible, tabId, type: 'select', options, order: kind === 'type' ? -1 : undefined }
+      return {
+        name: key,
+        label,
+        value,
+        onChange,
+        visible,
+        tabId,
+        type: "select",
+        options,
+        ...layout,
+      };
     }
     return {
-      name: key, label, value, onChange, type: kind === 'integer' ? 'number' : kind === 'date' ? 'date' : 'text',
-      visible, tabId,
-      validation: kind === 'integer' ? { step: 1, min: -2147483648, max: 2147483647 }
-        : kind === 'decimal' ? { pattern: '-?[0-9]+(\\.[0-9]+)?' } : undefined,
-      inputMode: kind === 'decimal' ? 'decimal' : undefined,
-    }
-  })
+      name: key,
+      label,
+      value,
+      onChange,
+      type: kind === "integer" ? "number" : kind === "date" ? "date" : "text",
+      visible,
+      tabId,
+      ...layout,
+      ...(key === "receivingCommission" ? { multiline: true, rows: 3 } : {}),
+      validation:
+        kind === "integer"
+          ? { step: 1, min: -2147483648, max: 2147483647 }
+          : kind === "decimal"
+            ? { pattern: "-?[0-9]+(\\.[0-9]+)?" }
+            : undefined,
+      inputMode: kind === "decimal" ? "decimal" : undefined,
+    };
+  });
 
-  return <section className="asset-registry" aria-label={t('inventoryPage.documents.title')}>
-    <div><h2 className="asset-registry__title">{t('inventoryPage.documents.title')}</h2>
-      <p className="asset-registry__description">{t('inventoryPage.documents.description')}</p></div>
-    {organizations.error ? <Alert severity="error" action={<Button color="inherit" onClick={organizations.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.registry.organizationsLoadFailed')} {organizations.error}</Alert> : null}
-    {types.error ? <Alert severity="error" action={<Button color="inherit" onClick={types.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.documents.typesLoadFailed')} {types.error}</Alert> : null}
-    {assets.error ? <Alert severity="error" action={<Button color="inherit" onClick={assets.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.documents.assetsLoadFailed')} {assets.error}</Alert> : null}
-    {documents.error ? <Alert severity="error" action={<Button color="inherit" onClick={documents.refetch}>{t('common.retry')}</Button>}>{t('inventoryPage.documents.loadFailed')} {documents.error}</Alert> : null}
-    {error ? <Alert severity="error" onClose={() => { setError(null) }}>{error}</Alert> : null}
-    <TextField select size="small" sx={{ minWidth: 200, maxWidth: 350 }} label={t('inventoryPage.registry.organization')}
-      value={organizationId} disabled={organizations.isLoading || isBusy || open || pdfOpen}
-      onChange={(event) => { setOrganizationId(event.target.value); setError(null) }}>
-      <MenuItem value="">{t('inventoryPage.registry.selectOrganization')}</MenuItem>
-      {organizations.data?.map((organization) => <MenuItem key={organization.id} value={organization.id}>{organization.name}</MenuItem>)}
-    </TextField>
-    {canWrite && organizationId ? <Box sx={{ display: 'flex', gap: 1 }}><Button variant="contained"
-      disabled={isBusy || assets.isLoading || types.isLoading || !!assets.error || !!types.error}
-      onClick={() => { setEditing(null); setForm(toForm()); setError(null); setOpen(true) }}>{t('inventoryPage.documents.add')}</Button>
-      <Button variant="outlined" startIcon={<UploadFileIcon />} disabled={isBusy}
-        onClick={() => { setPdfFile(null); setProcessedPdf(null); setError(null); setPdfOpen(true) }}>{t('inventoryPage.documents.pdfUpload')}</Button></Box> : null}
-    {organizationId ? <Grid<InventoryDocument> key={`documents-${organizationId}-${documents.version}`}
-      columns={columns} defaultData={documents.data ?? []} getRowKey={(document) => document.id}
-      isLoading={documents.isLoading} loadingMessage={t('common.loading')} emptyMessage={t('inventoryPage.documents.empty')}
-      actionsHeader={t('inventoryPage.units.actions')}
-      renderCustomRowActions={canWrite ? (document) => <>
-        <Tooltip title={t('inventoryPage.units.edit')}><span><IconButton size="small" aria-label={t('inventoryPage.units.edit')}
-          disabled={isBusy || assets.isLoading || types.isLoading || !!assets.error || !!types.error}
-          onClick={() => { setEditing(document); setForm(toForm(document.fields)); setError(null); setOpen(true) }}><EditIcon fontSize="small" /></IconButton></span></Tooltip>
-        <Tooltip title={t('inventoryPage.units.delete')}><span><IconButton size="small" color="error" disabled={isBusy}
-          aria-label={t('inventoryPage.units.delete')} onClick={() => { setPendingDelete(document) }}><DeleteIcon fontSize="small" /></IconButton></span></Tooltip>
-      </> : undefined} /> : null}
-    <RecordFormCard open={open} title={t(editing ? 'inventoryPage.documents.edit' : 'inventoryPage.documents.add')} fields={formFields}
-      tabs={[
-        { id: 'first', label: t('inventoryPage.documents.tabs.first') },
-        { id: 'second', label: t('inventoryPage.documents.tabs.second') },
-        { id: 'remaining', label: t('inventoryPage.documents.tabs.remaining') },
-      ]}
-      error={error} isBusy={isBusy} cancelLabel={t('common.cancel')} saveLabel={t('common.save')}
-      onCancel={() => { setOpen(false) }}
-      onSave={() => {
-        void run(() => saveDocument(token, organizationId, toFields(form), editing?.id), () => { setOpen(false); setEditing(null) })
-      }} />
-    <Dialog open={pdfOpen} onClose={() => { if (!isBusy) setPdfOpen(false) }} maxWidth="md" fullWidth>
-      <DialogTitle>{t('inventoryPage.documents.pdfUpload')}</DialogTitle>
-      <DialogContent>
-        <Alert severity="info" sx={{ mb: 2 }}>{t('inventoryPage.documents.pdfNotice')}</Alert>
-        {error ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
-        {!processedPdf ? <input type="file" accept=".pdf,application/pdf" disabled={isBusy}
-          aria-label={t('inventoryPage.documents.pdfChoose')} onChange={(event) => {
-            const file = event.target.files?.[0] ?? null
-            setPdfFile(null)
-            setError(null)
-            if (file && (!/\.pdf$/i.test(file.name) || file.size === 0 || file.size > 10 * 1024 * 1024)) {
-              setError(t('inventoryPage.documents.pdfInvalid'))
-              event.target.value = ''
-              return
+  return (
+    <section
+      className="asset-registry"
+      aria-label={t("inventoryPage.documents.title")}
+    >
+      <div>
+        <h2 className="asset-registry__title">
+          {t("inventoryPage.documents.title")}
+        </h2>
+        <p className="asset-registry__description">
+          {t("inventoryPage.documents.description")}
+        </p>
+      </div>
+      {organizations.error ? (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={organizations.refetch}>
+              {t("common.retry")}
+            </Button>
+          }
+        >
+          {t("inventoryPage.registry.organizationsLoadFailed")}{" "}
+          {organizations.error}
+        </Alert>
+      ) : null}
+      {types.error ? (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={types.refetch}>
+              {t("common.retry")}
+            </Button>
+          }
+        >
+          {t("inventoryPage.documents.typesLoadFailed")} {types.error}
+        </Alert>
+      ) : null}
+      {assets.error ? (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={assets.refetch}>
+              {t("common.retry")}
+            </Button>
+          }
+        >
+          {t("inventoryPage.documents.assetsLoadFailed")} {assets.error}
+        </Alert>
+      ) : null}
+      {documents.error ? (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={documents.refetch}>
+              {t("common.retry")}
+            </Button>
+          }
+        >
+          {t("inventoryPage.documents.loadFailed")} {documents.error}
+        </Alert>
+      ) : null}
+      {error ? (
+        <Alert
+          severity="error"
+          onClose={() => {
+            setError(null);
+          }}
+        >
+          {error}
+        </Alert>
+      ) : null}
+      <TextField
+        select
+        size="small"
+        sx={{ minWidth: 200, maxWidth: 350 }}
+        label={t("inventoryPage.registry.organization")}
+        value={organizationId}
+        disabled={organizations.isLoading || isBusy || open || pdfOpen}
+        onChange={(event) => {
+          setOrganizationId(event.target.value);
+          setError(null);
+        }}
+      >
+        <MenuItem value="">
+          {t("inventoryPage.registry.selectOrganization")}
+        </MenuItem>
+        {organizations.data?.map((organization) => (
+          <MenuItem key={organization.id} value={organization.id}>
+            {organization.name}
+          </MenuItem>
+        ))}
+      </TextField>
+      {canWrite && organizationId ? (
+        <Box sx={{ display: "flex", gap: 1 }}>
+          <Button
+            variant="contained"
+            disabled={
+              isBusy ||
+              assets.isLoading ||
+              types.isLoading ||
+              !!assets.error ||
+              !!types.error
             }
-            setPdfFile(file)
-          }} /> : <>
-          <Alert severity="success">{t('inventoryPage.documents.pdfSaved', { id: processedPdf.id, fileName: processedPdf.fileName })}</Alert>
-          <Box component="pre" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 400, overflow: 'auto' }}>
-            {JSON.stringify(processedPdf.result, null, 2)}
-          </Box>
-        </>}
-      </DialogContent>
-      <DialogActions>
-        <Button disabled={isBusy} onClick={() => { setPdfOpen(false); setError(null) }}>{t('common.close')}</Button>
-        {!processedPdf ? <Button variant="contained" disabled={isBusy || !pdfFile}
-          onClick={() => { void processPdf() }}>{t(isBusy ? 'inventoryPage.documents.pdfProcessing' : 'inventoryPage.documents.pdfProcess')}</Button> : null}
-      </DialogActions>
-    </Dialog>
-    <ConfirmActionDialog open={pendingDelete !== null} title={t('inventoryPage.units.deleteTitle')}
-      message={t('inventoryPage.documents.deleteConfirm')} confirmLabel={t('inventoryPage.units.delete')}
-      cancelLabel={t('common.cancel')} destructive isBusy={isBusy} onCancel={() => { setPendingDelete(null) }}
-      onConfirm={() => {
-        if (!pendingDelete) return
-        void run(() => deleteDocument(token, organizationId, pendingDelete.id), () => { setPendingDelete(null) })
-      }} />
-  </section>
+            onClick={() => {
+              setEditing(null);
+              setForm(toForm());
+              setError(null);
+              setOpen(true);
+            }}
+          >
+            {t("inventoryPage.documents.add")}
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<UploadFileIcon />}
+            disabled={isBusy}
+            onClick={() => {
+              setPdfFile(null);
+              setProcessedPdf(null);
+              setError(null);
+              setPdfOpen(true);
+            }}
+          >
+            {t("inventoryPage.documents.pdfUpload")}
+          </Button>
+        </Box>
+      ) : null}
+      {organizationId ? (
+        <Grid<InventoryDocument>
+          key={`documents-${organizationId}-${documents.version}`}
+          columns={columns}
+          defaultData={documents.data ?? []}
+          getRowKey={(document) => document.id}
+          isLoading={documents.isLoading}
+          loadingMessage={t("common.loading")}
+          emptyMessage={t("inventoryPage.documents.empty")}
+          actionsHeader={t("inventoryPage.units.actions")}
+          renderCustomRowActions={
+            canWrite
+              ? (document) => (
+                  <>
+                    <Tooltip title={t("inventoryPage.units.edit")}>
+                      <span>
+                        <IconButton
+                          size="small"
+                          aria-label={t("inventoryPage.units.edit")}
+                          disabled={
+                            isBusy ||
+                            assets.isLoading ||
+                            types.isLoading ||
+                            !!assets.error ||
+                            !!types.error
+                          }
+                          onClick={() => {
+                            setEditing(document);
+                            setForm(toForm(document.fields));
+                            setError(null);
+                            setOpen(true);
+                          }}
+                        >
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                    <Tooltip title={t("inventoryPage.units.delete")}>
+                      <span>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          disabled={isBusy}
+                          aria-label={t("inventoryPage.units.delete")}
+                          onClick={() => {
+                            setPendingDelete(document);
+                          }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  </>
+                )
+              : undefined
+          }
+        />
+      ) : null}
+      <RecordFormCard
+        open={open}
+        title={t(
+          editing
+            ? "inventoryPage.documents.edit"
+            : "inventoryPage.documents.add",
+        )}
+        fields={formFields}
+        tabs={[
+          { id: "document", label: t("inventoryPage.documents.tabs.document") },
+          { id: "general", label: t("inventoryPage.documents.tabs.general") },
+          { id: "accounts", label: t("inventoryPage.documents.tabs.accounts") },
+          {
+            id: "workplace",
+            label: t("inventoryPage.documents.tabs.workplace"),
+          },
+        ]}
+        error={error}
+        isBusy={isBusy}
+        cancelLabel={t("common.cancel")}
+        saveLabel={t("common.save")}
+        onCancel={() => {
+          setOpen(false);
+        }}
+        onSave={() => {
+          void run(
+            () =>
+              saveDocument(token, organizationId, toFields(form), editing?.id),
+            () => {
+              setOpen(false);
+              setEditing(null);
+            },
+          );
+        }}
+      />
+      <Dialog
+        open={pdfOpen}
+        onClose={() => {
+          if (!isBusy) setPdfOpen(false);
+        }}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>{t("inventoryPage.documents.pdfUpload")}</DialogTitle>
+        <DialogContent>
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t("inventoryPage.documents.pdfNotice")}
+          </Alert>
+          {error ? (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          ) : null}
+          {!processedPdf ? (
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              disabled={isBusy}
+              aria-label={t("inventoryPage.documents.pdfChoose")}
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                setPdfFile(null);
+                setError(null);
+                if (
+                  file &&
+                  (!/\.pdf$/i.test(file.name) ||
+                    file.size === 0 ||
+                    file.size > 10 * 1024 * 1024)
+                ) {
+                  setError(t("inventoryPage.documents.pdfInvalid"));
+                  event.target.value = "";
+                  return;
+                }
+                setPdfFile(file);
+              }}
+            />
+          ) : (
+            <>
+              <Alert severity="success">
+                {t("inventoryPage.documents.pdfSaved", {
+                  id: processedPdf.id,
+                  fileName: processedPdf.fileName,
+                })}
+              </Alert>
+              <Box
+                component="pre"
+                sx={{
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                  maxHeight: 400,
+                  overflow: "auto",
+                }}
+              >
+                {JSON.stringify(processedPdf.result, null, 2)}
+              </Box>
+            </>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button
+            disabled={isBusy}
+            onClick={() => {
+              setPdfOpen(false);
+              setError(null);
+            }}
+          >
+            {t("common.close")}
+          </Button>
+          {!processedPdf ? (
+            <Button
+              variant="contained"
+              disabled={isBusy || !pdfFile}
+              onClick={() => {
+                void processPdf();
+              }}
+            >
+              {t(
+                isBusy
+                  ? "inventoryPage.documents.pdfProcessing"
+                  : "inventoryPage.documents.pdfProcess",
+              )}
+            </Button>
+          ) : null}
+        </DialogActions>
+      </Dialog>
+      <ConfirmActionDialog
+        open={pendingDelete !== null}
+        title={t("inventoryPage.units.deleteTitle")}
+        message={t("inventoryPage.documents.deleteConfirm")}
+        confirmLabel={t("inventoryPage.units.delete")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        isBusy={isBusy}
+        onCancel={() => {
+          setPendingDelete(null);
+        }}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          void run(
+            () => deleteDocument(token, organizationId, pendingDelete.id),
+            () => {
+              setPendingDelete(null);
+            },
+          );
+        }}
+      />
+    </section>
+  );
 }

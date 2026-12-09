@@ -4,15 +4,39 @@ BEGIN;
 
 CREATE TABLE IF NOT EXISTS inventory_document_types (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  name text NOT NULL,
-  legacy_type_id integer NOT NULL
+  name text NOT NULL
 );
 
-INSERT INTO inventory_document_types (id, name, legacy_type_id) OVERRIDING SYSTEM VALUE VALUES
-  (1, 'Cumparare', 2), (2, 'Transfer', 2), (3, 'Alt Mod', 2),
-  (4, 'Casare', 3), (5, 'Vanzare', 3), (6, 'Transfer', 3),
-  (7, 'Alt Mod', 3), (8, 'Punere in Folosinta', 3),
-  (10, 'Punere in folosinta(OI)', 2)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_attribute
+             WHERE attrelid = 'inventory_document_types'::regclass
+               AND attname = 'legacy_type_id' AND NOT attisdropped) THEN
+    RAISE EXCEPTION 'Existing document types require manual migration and ID reconciliation before applying this schema.';
+  END IF;
+END $$;
+
+INSERT INTO inventory_document_types (id, name) OVERRIDING SYSTEM VALUE VALUES
+  (10, 'Intrare prin cumparare'), 
+  (11, 'Intrare prin transfer'), 
+  (12, 'Intrare prin alt mod'),
+  (13, 'Intrare prin inventariere'),
+  (20, 'Iesire prin Casare'), 
+  (21, 'Iesire prin Vanzare'), 
+  (22, 'Iesire prin Transfer'), 
+  (23, 'Iesire prin Alt Mod'), 
+  (24, 'Iesire prin Inventariere'),
+  (30, 'Punere in Folosinta'),
+  (31, 'Punere in folosinta(OI)'),
+  (40, 'Transfer intern'),
+  (41, 'Transfer extern'),
+  (50, 'Conservare'),
+  (60, 'Reactivare'),
+  (70, 'Modificare mijloc fix'),
+  (80, 'Modernizare'),
+  (90, 'Reevaluare'),
+  (100, 'Alte documente')
+
 ON CONFLICT (id) DO NOTHING;
 
 SELECT setval(pg_get_serial_sequence('inventory_document_types', 'id'),
@@ -26,8 +50,6 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   organization_id uuid NOT NULL REFERENCES organizations (id) ON DELETE RESTRICT,
   asset_id bigint,
   document_type_id integer REFERENCES inventory_document_types (id) ON DELETE RESTRICT,
-  legacy_mode_id integer,
-  legacy_type_id integer,
   inventory_number text,
   classification_id integer,
   department_id text,

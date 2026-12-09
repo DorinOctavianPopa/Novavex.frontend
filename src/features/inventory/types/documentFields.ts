@@ -1,8 +1,6 @@
 export const documentFields = [
   { key: "assetId", kind: "asset" },
   { key: "documentTypeId", kind: "type" },
-  { key: "legacyModeId", kind: "integer" },
-  { key: "legacyTypeId", kind: "integer" },
   { key: "inventoryNumber", kind: "text" },
   { key: "classificationId", kind: "integer" },
   { key: "departmentId", kind: "text" },
@@ -57,5 +55,4 @@ export interface InventoryDocument {
 export interface InventoryDocumentType {
   id: number;
   name: string;
-  legacyTypeId: number;
 }

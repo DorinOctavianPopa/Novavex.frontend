@@ -66,12 +66,12 @@ The frontend derives the personnel endpoint from `VITE_ASSETS_API_BASE_URL`
 when it ends in `/assets`; set `VITE_PERSONNEL_API_BASE_URL` for other layouts.
 
 Run `document_schema.sql` after `inventory_schema.sql` to create organization-
-scoped document snapshots and a global document-type lookup. Type IDs are the
-workbook's `IDMod`; `IDTipDocument` is retained separately on each document.
-Historical rows with `IDMod = 0` have no matching type and can use a null
-document type while `legacy_mode_id` retains the original zero. The separate asset reference must belong to the same
+scoped document snapshots and a global document-type lookup. Existing document
+types and their references require manual reconciliation before applying the
+new seed, because old and new IDs can overlap with different meanings. The
+script does not migrate existing data. The separate asset reference must belong to the same
 organization; `legacy_asset_id` preserves the workbook's `IDMijlocFix`.
-The script seeds the nine workbook types without overwriting existing IDs and
+The script seeds the document types without overwriting existing IDs and
 does not import document rows. Saving or deleting a document does not modify
 an asset; asset updates will be implemented separately.
 The frontend derives the documents endpoint from `VITE_ASSETS_API_BASE_URL`

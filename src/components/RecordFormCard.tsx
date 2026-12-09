@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { HTMLAttributes, ReactNode } from 'react'
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -34,6 +34,10 @@ interface RecordFormFieldBase {
   readonly disabled?: boolean
   readonly required?: boolean
   readonly helperText?: ReactNode
+  /** Visual control height; numeric values are pixels. */
+  readonly length?: CSSProperties['height']
+  /** Visual field width; numeric values are pixels. */
+  readonly width?: CSSProperties['width']
   readonly columnSpan?: { readonly sm?: 1 | 2, readonly lg?: 1 | 2 | 3 }
 }
 
@@ -167,8 +171,8 @@ export function RecordFormCard({
               minWidth: 0,
               gridColumn: { xs: 'span 1', sm: `span ${field.columnSpan?.sm ?? 1}`, lg: `span ${field.columnSpan?.lg ?? field.columnSpan?.sm ?? 1}` },
             }
-            if (field.type === 'checkbox') return <FormControl key={field.name} error={!!fieldError} sx={layout}>
-              <FormControlLabel label={field.label} control={<Checkbox name={field.name} checked={field.value}
+            if (field.type === 'checkbox') return <FormControl key={field.name} error={!!fieldError} sx={layout} style={{ width: field.width }}>
+              <FormControlLabel label={field.label} style={{ height: field.length }} control={<Checkbox name={field.name} checked={field.value}
                 required={field.required && !field.readOnly} disabled={disabled}
                 slotProps={{ input: { 'aria-readonly': field.readOnly || undefined } }}
                 onClick={(event) => { if (field.readOnly) event.preventDefault() }}
@@ -176,17 +180,17 @@ export function RecordFormCard({
               {fieldError || field.helperText ? <FormHelperText>{fieldError || field.helperText}</FormHelperText> : null}
             </FormControl>
             if (field.type === 'select') return <TextField select key={field.name} name={field.name} label={field.label}
-              size="small" sx={layout} value={field.value} disabled={disabled} required={field.required}
+              size="small" sx={layout} style={{ width: field.width }} value={field.value} disabled={disabled} required={field.required}
               error={!!fieldError} helperText={fieldError || field.helperText}
-              slotProps={{ input: { readOnly: field.readOnly } }}
+              slotProps={{ input: { readOnly: field.readOnly, style: { height: field.length } } }}
               onChange={(event) => { field.onChange(event.target.value) }}>
               {field.options.map((option) => <MenuItem key={option.value} value={option.value} disabled={option.disabled}>{option.label}</MenuItem>)}
             </TextField>
             return <TextField key={field.name} name={field.name} type={field.type} label={field.label}
-              size="small" sx={layout} value={field.value} disabled={disabled} required={field.required}
+              size="small" sx={layout} style={{ width: field.width }} value={field.value} disabled={disabled} required={field.required}
               multiline={field.multiline} rows={field.rows} error={!!fieldError} helperText={fieldError || field.helperText}
               slotProps={{
-                input: { readOnly: field.readOnly },
+                input: { readOnly: field.readOnly, style: { height: field.length } },
                 inputLabel: { shrink: field.type === 'date' || undefined },
                 htmlInput: { min: field.validation?.min, max: field.validation?.max, step: field.validation?.step,
                   minLength: field.validation?.minLength, maxLength: field.validation?.maxLength,

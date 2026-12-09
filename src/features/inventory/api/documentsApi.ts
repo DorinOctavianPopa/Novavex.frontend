@@ -35,8 +35,7 @@ export async function fetchDocuments(token: string, organizationId: string, sign
 export async function fetchDocumentTypes(token: string, signal?: AbortSignal): Promise<InventoryDocumentType[]> {
   const result = await apiRequest<unknown>(`${endpoint()}/types`, { accessToken: token, signal })
   if (!Array.isArray(result) || !result.every((item) => isRecord(item) &&
-    typeof item.id === 'number' && Number.isInteger(item.id) && typeof item.name === 'string' &&
-    typeof item.legacyTypeId === 'number' && Number.isInteger(item.legacyTypeId))) {
+    typeof item.id === 'number' && Number.isInteger(item.id) && typeof item.name === 'string')) {
     throw new Error('Document types response was invalid.')
   }
   return result as InventoryDocumentType[]
