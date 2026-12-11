@@ -17,7 +17,7 @@ export type QueryParams = Readonly<
 >;
 
 export interface ApiRequestOptions {
-  readonly method?: "GET" | "POST" | "PUT" | "DELETE";
+  readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly body?: unknown;
   readonly accessToken?: string;
   readonly query?: QueryParams;

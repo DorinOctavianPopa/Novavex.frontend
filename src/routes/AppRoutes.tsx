@@ -183,7 +183,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="/accounting"
+          path="/accounting/:section?"
           element={
             <AuthorizedRoute session={session} policy={accountingPolicy}>
               <AccountingPage />

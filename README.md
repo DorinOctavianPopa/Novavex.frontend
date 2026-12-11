@@ -104,7 +104,21 @@ value. This UI restriction does not prevent updates through the API.
 
 ## Accounting preview
 
-The accounting workspace is a frontend-only, in-memory preview. Data, templates, settings, period locks and the session audit log disappear on reload or navigation away. Role checks and locks are UI safeguards only; authentication, authorization, immutable audit history, persistence and period enforcement require a backend. Do not use this preview for real accounting or statutory filing.
+The accounting workspace loads and saves accounts through the backend accounts API.
+Apply `db/accounting_schema.sql` and deploy the backend accounts controller before
+using it. The default endpoint is `/api/accounting/accounts`; override it with
+`VITE_ACCOUNTING_ACCOUNTS_API_BASE_URL` when needed. The selector loads accessible
+organization names and primary membership from the accounts API, which verifies
+access on each request; it does not depend on organization claims in the login token.
+
+Journal entries, templates, settings, period locks and the session audit log
+remain in-memory previews and disappear on reload or navigation away. They are
+isolated per selected organization during the session. Journal role checks and
+locks are UI safeguards only; journal authorization, immutable audit history,
+persistence and period enforcement require a backend. Do not use this preview
+for real accounting or statutory filing.
+
+The account form includes balance-sheet classification and manually entered balance fields. These fields are independent of journal-derived balances and reports; they are not updated automatically. Account IDs and balances are transmitted as strings to preserve precision.
 
 Entries must balance in a single currency; foreign exchange conversion is not supported. Reports based on journal activity can be exported as Excel-compatible CSV or printed to PDF. Reports requiring additional source data or fiscal mappings are identified as unavailable rather than presented as statutory reports.
 

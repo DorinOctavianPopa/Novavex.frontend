@@ -4,7 +4,7 @@ export const documentFields = [
   { key: "inventoryNumber", kind: "text" },
   { key: "classificationId", kind: "integer" },
   { key: "departmentId", kind: "text" },
-  { key: "depreciationAccount", kind: "text" },
+  { key: "depreciationAccount", kind: "account" },
   { key: "inventoryValue", kind: "decimal" },
   { key: "depreciationDuration", kind: "integer" },
   { key: "depreciationMethod", kind: "text" },
@@ -12,14 +12,14 @@ export const documentFields = [
   { key: "documentNumber", kind: "text" },
   { key: "extensionDuration", kind: "integer" },
   { key: "unitCode", kind: "text" },
-  { key: "expenseAccount", kind: "text" },
-  { key: "fixedAssetAccount", kind: "text" },
+  { key: "expenseAccount", kind: "account" },
+  { key: "fixedAssetAccount", kind: "account" },
   { key: "month", kind: "integer" },
   { key: "year", kind: "integer" },
   { key: "monthlyDepreciation", kind: "decimal" },
   { key: "annualDepreciation", kind: "decimal" },
   { key: "depreciatedValue", kind: "decimal" },
-  { key: "transferAccount", kind: "text" },
+  { key: "transferAccount", kind: "account" },
   { key: "legacyAssetId", kind: "text" },
   { key: "commissioningDate", kind: "date" },
   { key: "composed", kind: "boolean" },
@@ -34,7 +34,7 @@ export const documentFields = [
   { key: "name", kind: "text" },
   { key: "receivingCommission", kind: "text" },
   { key: "unitOfMeasureId", kind: "text" },
-  { key: "superiorTransferAccount", kind: "text" },
+  { key: "superiorTransferAccount", kind: "account" },
   { key: "fundingSourceId", kind: "text" },
   { key: "additionalDepreciated", kind: "decimal" },
   { key: "additionalRemaining", kind: "decimal" },
@@ -55,4 +55,10 @@ export interface InventoryDocument {
 export interface InventoryDocumentType {
   id: number;
   name: string;
+}
+export interface InventoryDocumentAccount {
+  id: string;
+  code: string;
+  name: string;
+  archived: boolean;
 }

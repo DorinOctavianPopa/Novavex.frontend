@@ -25,6 +25,7 @@ import {
 } from "@/features/inventory/api/assetsApi";
 import {
   deleteDocument,
+  fetchDocumentAccounts,
   fetchDocuments,
   fetchDocumentTypes,
   saveDocument,
@@ -52,6 +53,17 @@ const documentTabLayout: Partial<
   commissioningDate: { order: 3 },
   receivingCommission: { order: 4, columnSpan: { sm: 2, lg: 3 } },
 };
+
+const accountsTabFields = new Set<keyof DocumentFields>([
+  "depreciationAccount",
+  "fixedAssetAccount",
+  "expenseAccount",
+  "superiorTransferAccount",
+]);
+
+const accountFieldKeys = new Set<string>(
+  documentFields.filter((field) => field.kind === "account").map((field) => field.key),
+);
 
 function toForm(fields?: DocumentFields): DocumentForm {
   return Object.fromEntries(
@@ -102,6 +114,11 @@ export function DocumentPage() {
     [token, organizationId],
   );
   const assets = useApiQuery(token && organizationId ? assetsFetcher : null);
+  const accountsFetcher = useCallback(
+    (signal: AbortSignal) => fetchDocumentAccounts(token, organizationId, signal),
+    [token, organizationId],
+  );
+  const accounts = useApiQuery(token && organizationId ? accountsFetcher : null);
   const documentsFetcher = useCallback(
     (signal: AbortSignal) => fetchDocuments(token, organizationId, signal),
     [token, organizationId],
@@ -165,6 +182,10 @@ export function DocumentPage() {
       const asset = assets.data?.find((item) => item.id === value);
       return asset ? `${asset.inventoryNumber} - ${asset.name}` : String(value);
     }
+    if (accountFieldKeys.has(key)) {
+      const account = accounts.data?.find((item) => item.id === value);
+      return account ? `${account.code} - ${account.name}${account.archived ? ` (${t("inventoryPage.documents.accountArchived")})` : ""}` : String(value);
+    }
     if (typeof value === "boolean")
       return t(
         value ? "inventoryPage.registry.yes" : "inventoryPage.registry.no",
@@ -193,10 +214,10 @@ export function DocumentPage() {
     const layout = documentTabLayout[key];
     const tabId = layout
       ? "document"
-      : visibleFieldIndex < 20
-        ? "general"
+      : accountsTabFields.has(key)
+        ? "accounts"
         : visibleFieldIndex < 30
-          ? "accounts"
+          ? "general"
           : "workplace";
 
     const label = t(`inventoryPage.documents.fields.${key}`);
@@ -207,7 +228,7 @@ export function DocumentPage() {
         [key]: newValue,
       }));
     };
-    if (kind === "asset" || kind === "type" || kind === "boolean") {
+    if (kind === "asset" || kind === "type" || kind === "account" || kind === "boolean") {
       const options = [{ value: "", label: "—" }];
       if (kind === "asset") {
         if (value && !assets.data?.some((asset) => asset.id === value))
@@ -216,6 +237,15 @@ export function DocumentPage() {
           ...(assets.data ?? []).map((asset) => ({
             value: asset.id,
             label: `${asset.inventoryNumber} - ${asset.name}`,
+          })),
+        );
+      } else if (kind === "account") {
+        if (value && !accounts.data?.some((item) => item.id === value))
+          options.push({ value, label: value });
+        options.push(
+          ...(accounts.data ?? []).map((item) => ({
+            value: item.id,
+            label: `${item.code} - ${item.name}${item.archived ? ` (${t("inventoryPage.documents.accountArchived")})` : ""}`,
           })),
         );
       } else if (kind === "type") {
@@ -313,6 +343,11 @@ export function DocumentPage() {
           {t("inventoryPage.documents.assetsLoadFailed")} {assets.error}
         </Alert>
       ) : null}
+      {accounts.error ? (
+        <Alert severity="error" action={<Button color="inherit" onClick={accounts.refetch}>{t("common.retry")}</Button>}>
+          {t("inventoryPage.documents.accountsLoadFailed")} {accounts.error}
+        </Alert>
+      ) : null}
       {documents.error ? (
         <Alert
           severity="error"
@@ -364,8 +399,10 @@ export function DocumentPage() {
               isBusy ||
               assets.isLoading ||
               types.isLoading ||
+              accounts.isLoading ||
               !!assets.error ||
-              !!types.error
+              !!types.error ||
+              !accounts.data
             }
             onClick={() => {
               setEditing(null);
@@ -414,8 +451,10 @@ export function DocumentPage() {
                             isBusy ||
                             assets.isLoading ||
                             types.isLoading ||
+                            accounts.isLoading ||
                             !!assets.error ||
-                            !!types.error
+                            !!types.error ||
+                            !accounts.data
                           }
                           onClick={() => {
                             setEditing(document);
@@ -468,6 +507,7 @@ export function DocumentPage() {
         ]}
         error={error}
         isBusy={isBusy}
+        isSaveDisabled={!accounts.data}
         cancelLabel={t("common.cancel")}
         saveLabel={t("common.save")}
         onCancel={() => {

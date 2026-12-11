@@ -481,6 +481,8 @@ const resources = {
           loadFailed: "Documents could not be loaded.",
           typesLoadFailed: "Document types could not be loaded.",
           assetsLoadFailed: "Assets could not be loaded.",
+          accountsLoadFailed: "Accounts could not be loaded.",
+          accountArchived: "archived",
           deleteConfirm: "Delete this document?",
           pdfUpload: "Upload PDF",
           pdfChoose: "Choose a PDF file",
@@ -708,6 +710,13 @@ const resources = {
         description:
           "Accounting workflows for invoices and ledger operations will be available here.",
         backToDashboard: "Back to dashboard",
+        navigation: {
+          label: "Accounting navigation",
+          accounts: "Accounts",
+          journal: "Journal",
+          settings: "Settings",
+          reports: "Reports",
+        },
       },
       privacyPage: {
         eyebrow: "src/features/authentication",
@@ -1376,6 +1385,8 @@ const resources = {
           loadFailed: "Documentele nu au putut fi încărcate.",
           typesLoadFailed: "Tipurile de document nu au putut fi încărcate.",
           assetsLoadFailed: "Activele nu au putut fi încărcate.",
+          accountsLoadFailed: "Conturile nu au putut fi încărcate.",
+          accountArchived: "arhivat",
           deleteConfirm: "Ștergi acest document?",
           pdfUpload: "Încarcă PDF",
           pdfChoose: "Alege un fișier PDF",
@@ -1606,6 +1617,13 @@ const resources = {
         description:
           "Fluxurile contabile pentru facturi și operațiuni de registru vor fi disponibile aici.",
         backToDashboard: "Înapoi la tabloul de bord",
+        navigation: {
+          label: "Navigare contabilitate",
+          accounts: "Conturi",
+          journal: "Jurnal",
+          settings: "Setări",
+          reports: "Rapoarte",
+        },
       },
       privacyPage: {
         eyebrow: "src/features/authentication",

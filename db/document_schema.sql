@@ -1,4 +1,4 @@
--- Run after inventory_schema.sql. Documents record snapshots; they do not
+-- Run after inventory_schema.sql and accounting_schema.sql. Documents record snapshots; they do not
 -- change the referenced asset's accounting state.
 BEGIN;
 
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   inventory_number text,
   classification_id integer,
   department_id text,
-  depreciation_account text,
+  depreciation_account bigint,
   inventory_value numeric,
   depreciation_duration integer,
   depreciation_method text,
@@ -61,14 +61,14 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   document_number text,
   extension_duration integer,
   unit_code text,
-  expense_account text,
-  fixed_asset_account text,
+  expense_account bigint,
+  fixed_asset_account bigint,
   month integer,
   year integer,
   monthly_depreciation numeric,
   annual_depreciation numeric,
   depreciated_value numeric,
-  transfer_account text,
+  transfer_account bigint,
   legacy_asset_id text,
   commissioning_date date,
   composed boolean,
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   name text,
   receiving_commission text,
   unit_of_measure_id text,
-  superior_transfer_account text,
+  superior_transfer_account bigint,
   funding_source_id text,
   additional_depreciated numeric,
   additional_remaining numeric,
@@ -91,6 +91,54 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   new_inventory_number text,
   FOREIGN KEY (organization_id, asset_id) REFERENCES assets (organization_id, id) ON DELETE RESTRICT
 );
+
+-- Legacy fields contain account codes. Resolve them within the same organization;
+-- unmatched values are cleared, as reported by the notices below.
+DO $$
+DECLARE
+  field_name text;
+  field_type regtype;
+  unmatched bigint;
+  constraint_name text;
+BEGIN
+  FOREACH field_name IN ARRAY ARRAY[
+    'depreciation_account', 'expense_account', 'fixed_asset_account',
+    'transfer_account', 'superior_transfer_account'
+  ] LOOP
+    SELECT atttypid::regtype INTO field_type
+    FROM pg_attribute
+    WHERE attrelid = 'inventory_documents'::regclass
+      AND attname = field_name AND NOT attisdropped;
+
+    IF field_type = 'text'::regtype THEN
+      EXECUTE format(
+        'SELECT count(*) FROM inventory_documents d WHERE d.%1$I IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.organization_id = d.organization_id
+           AND lower(a.code) = lower(btrim(d.%1$I)))', field_name
+      ) INTO unmatched;
+      RAISE NOTICE 'Clearing % unmatched inventory_documents.% values', unmatched, field_name;
+      EXECUTE format(
+        'UPDATE inventory_documents d SET %1$I = (SELECT a.id::text FROM accounts a
+         WHERE a.organization_id = d.organization_id AND lower(a.code) = lower(btrim(d.%1$I)))
+         WHERE d.%1$I IS NOT NULL', field_name
+      );
+      EXECUTE format('ALTER TABLE inventory_documents ALTER COLUMN %I TYPE bigint USING %I::bigint', field_name, field_name);
+    ELSIF field_type IS DISTINCT FROM 'bigint'::regtype THEN
+      RAISE EXCEPTION 'Unsupported inventory_documents.% type: %', field_name, field_type;
+    END IF;
+
+    constraint_name := 'fk_inventory_documents_' || field_name;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_constraint WHERE conrelid = 'inventory_documents'::regclass AND conname = constraint_name
+    ) THEN
+      EXECUTE format(
+        'ALTER TABLE inventory_documents ADD CONSTRAINT %I FOREIGN KEY (organization_id, %I)
+         REFERENCES accounts (organization_id, id) ON DELETE RESTRICT',
+        constraint_name, field_name
+      );
+    END IF;
+  END LOOP;
+END $$;
 
 CREATE INDEX IF NOT EXISTS ix_inventory_documents_organization ON inventory_documents (organization_id, id);
 COMMIT;

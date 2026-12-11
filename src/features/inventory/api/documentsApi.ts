@@ -1,7 +1,7 @@
 import { apiRequest } from '@/lib'
 import { ApiError, logApiDebug } from '@/lib/apiClient'
 import { documentFields } from '@/features/inventory/types/documentFields'
-import type { DocumentFields, InventoryDocument, InventoryDocumentType } from '@/features/inventory/types/documentFields'
+import type { DocumentFields, InventoryDocument, InventoryDocumentAccount, InventoryDocumentType } from '@/features/inventory/types/documentFields'
 
 function endpoint() {
   const configured = import.meta.env.VITE_DOCUMENTS_API_BASE_URL
@@ -26,10 +26,21 @@ export async function fetchDocuments(token: string, organizationId: string, sign
       if (value === null) return true
       if (kind === 'integer' || kind === 'type') return typeof value === 'number' && Number.isInteger(value)
       if (kind === 'boolean') return typeof value === 'boolean'
+      if (kind === 'account') return typeof value === 'string' && /^[1-9]\d*$/.test(value)
       return typeof value === 'string'
     })
   })) throw new Error('Documents response was invalid.')
   return result as InventoryDocument[]
+}
+
+export async function fetchDocumentAccounts(token: string, organizationId: string, signal?: AbortSignal): Promise<InventoryDocumentAccount[]> {
+  const result = await apiRequest<unknown>(`${endpoint()}/accounts`, { accessToken: token, query: { organizationId }, signal })
+  if (!Array.isArray(result) || !result.every((item) => isRecord(item) &&
+    typeof item.id === 'string' && /^[1-9]\d*$/.test(item.id) && typeof item.code === 'string' &&
+    typeof item.name === 'string' && typeof item.archived === 'boolean')) {
+    throw new Error('Document accounts response was invalid.')
+  }
+  return result as InventoryDocumentAccount[]
 }
 
 export async function fetchDocumentTypes(token: string, signal?: AbortSignal): Promise<InventoryDocumentType[]> {
