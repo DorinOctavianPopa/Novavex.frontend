@@ -24,7 +24,7 @@ export async function fetchDocuments(token: string, organizationId: string, sign
     return documentFields.every(({ key, kind }) => {
       const value = fields[key]
       if (value === null) return true
-      if (kind === 'integer' || kind === 'type') return typeof value === 'number' && Number.isInteger(value)
+      if (kind === 'integer' || kind === 'type' || kind === 'classification') return typeof value === 'number' && Number.isInteger(value)
       if (kind === 'boolean') return typeof value === 'boolean'
       if (kind === 'account') return typeof value === 'string' && /^[1-9]\d*$/.test(value)
       return typeof value === 'string'

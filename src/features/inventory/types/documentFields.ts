@@ -2,7 +2,7 @@ export const documentFields = [
   { key: "assetId", kind: "asset" },
   { key: "documentTypeId", kind: "type" },
   { key: "inventoryNumber", kind: "text" },
-  { key: "classificationId", kind: "integer" },
+  { key: "classificationId", kind: "classification" },
   { key: "departmentId", kind: "text" },
   { key: "depreciationAccount", kind: "account" },
   { key: "inventoryValue", kind: "decimal" },

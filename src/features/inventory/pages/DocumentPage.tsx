@@ -20,6 +20,7 @@ import type { GridColumn, RecordFormField } from "@/components";
 import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import { useAppContext } from "@/context";
 import {
+  fetchAssetClassifications,
   fetchAssetsForPrint,
   fetchInventoryOrganizations,
 } from "@/features/inventory/api/assetsApi";
@@ -38,6 +39,7 @@ import type {
   DocumentForm,
   InventoryDocument,
 } from "@/features/inventory/types/documentFields";
+import type { AssetClassification } from "@/features/inventory/types";
 import { useApiQuery } from "@/hooks";
 import { inventoryWritePolicy, isAuthorized } from "@/services";
 
@@ -59,10 +61,20 @@ const accountsTabFields = new Set<keyof DocumentFields>([
   "fixedAssetAccount",
   "expenseAccount",
   "superiorTransferAccount",
+  "transferAccount",
+]);
+
+const hiddenDocumentFieldKeys = new Set<keyof DocumentFields>([
+  "unitCode",
+  "legacyBkId",
+  "legacyAssetId",
+  "deleted",
 ]);
 
 const accountFieldKeys = new Set<string>(
-  documentFields.filter((field) => field.kind === "account").map((field) => field.key),
+  documentFields
+    .filter((field) => field.kind === "account")
+    .map((field) => field.key),
 );
 
 function toForm(fields?: DocumentFields): DocumentForm {
@@ -82,7 +94,7 @@ function toFields(form: DocumentForm): DocumentFields {
         key,
         value === ""
           ? null
-          : kind === "integer" || kind === "type"
+          : kind === "integer" || kind === "type" || kind === "classification"
             ? Number(value)
             : kind === "boolean"
               ? value === "true"
@@ -108,6 +120,13 @@ export function DocumentPage() {
     [token],
   );
   const types = useApiQuery(token ? typesFetcher : null);
+  const classificationsFetcher = useCallback(
+    (signal: AbortSignal) => fetchAssetClassifications(token, signal),
+    [token],
+  );
+  const classifications = useApiQuery(token ? classificationsFetcher : null);
+  const classificationOptions: readonly AssetClassification[] =
+    classifications.data ?? [];
   const assetsFetcher = useCallback(
     (signal: AbortSignal) =>
       fetchAssetsForPrint(token, { organizationId }, signal),
@@ -115,10 +134,13 @@ export function DocumentPage() {
   );
   const assets = useApiQuery(token && organizationId ? assetsFetcher : null);
   const accountsFetcher = useCallback(
-    (signal: AbortSignal) => fetchDocumentAccounts(token, organizationId, signal),
+    (signal: AbortSignal) =>
+      fetchDocumentAccounts(token, organizationId, signal),
     [token, organizationId],
   );
-  const accounts = useApiQuery(token && organizationId ? accountsFetcher : null);
+  const accounts = useApiQuery(
+    token && organizationId ? accountsFetcher : null,
+  );
   const documentsFetcher = useCallback(
     (signal: AbortSignal) => fetchDocuments(token, organizationId, signal),
     [token, organizationId],
@@ -182,9 +204,19 @@ export function DocumentPage() {
       const asset = assets.data?.find((item) => item.id === value);
       return asset ? `${asset.inventoryNumber} - ${asset.name}` : String(value);
     }
+    if (key === "classificationId") {
+      const classification = classificationOptions.find(
+        (item) => String(item.id) === String(value),
+      );
+      return classification?.name
+        ? `${value} - ${classification.name}`
+        : String(value);
+    }
     if (accountFieldKeys.has(key)) {
       const account = accounts.data?.find((item) => item.id === value);
-      return account ? `${account.code} - ${account.name}${account.archived ? ` (${t("inventoryPage.documents.accountArchived")})` : ""}` : String(value);
+      return account
+        ? `${account.code} - ${account.name}${account.archived ? ` (${t("inventoryPage.documents.accountArchived")})` : ""}`
+        : String(value);
     }
     if (typeof value === "boolean")
       return t(
@@ -204,10 +236,10 @@ export function DocumentPage() {
   ];
 
   const visibleDocumentFields = documentFields.filter(
-    ({ key }) => key !== "unitCode",
+    ({ key }) => !hiddenDocumentFieldKeys.has(key),
   );
   const formFields: RecordFormField[] = documentFields.map(({ key, kind }) => {
-    const visible = key !== "unitCode";
+    const visible = !hiddenDocumentFieldKeys.has(key);
     const visibleFieldIndex = visibleDocumentFields.findIndex(
       (field) => field.key === key,
     );
@@ -228,7 +260,13 @@ export function DocumentPage() {
         [key]: newValue,
       }));
     };
-    if (kind === "asset" || kind === "type" || kind === "account" || kind === "boolean") {
+    if (
+      kind === "asset" ||
+      kind === "type" ||
+      kind === "classification" ||
+      kind === "account" ||
+      kind === "boolean"
+    ) {
       const options = [{ value: "", label: "—" }];
       if (kind === "asset") {
         if (value && !assets.data?.some((asset) => asset.id === value))
@@ -255,6 +293,18 @@ export function DocumentPage() {
             label: item.name,
           })),
         );
+      } else if (kind === "classification") {
+        if (
+          value &&
+          !classificationOptions.some((item) => String(item.id) === value)
+        )
+          options.push({ value, label: value });
+        options.push(
+          ...classificationOptions.map((item) => ({
+            value: String(item.id),
+            label: item.name ? `${item.id} - ${item.name}` : String(item.id),
+          })),
+        );
       } else {
         options.push(
           { value: "true", label: t("inventoryPage.registry.yes") },
@@ -267,6 +317,7 @@ export function DocumentPage() {
         value,
         onChange,
         visible,
+        disabled: kind === "classification" && !classifications.data,
         tabId,
         type: "select",
         options,
@@ -331,6 +382,19 @@ export function DocumentPage() {
           {t("inventoryPage.documents.typesLoadFailed")} {types.error}
         </Alert>
       ) : null}
+      {classifications.error ? (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={classifications.refetch}>
+              {t("common.retry")}
+            </Button>
+          }
+        >
+          {t("inventoryPage.registry.classificationsLoadFailed")}{" "}
+          {classifications.error}
+        </Alert>
+      ) : null}
       {assets.error ? (
         <Alert
           severity="error"
@@ -344,7 +408,14 @@ export function DocumentPage() {
         </Alert>
       ) : null}
       {accounts.error ? (
-        <Alert severity="error" action={<Button color="inherit" onClick={accounts.refetch}>{t("common.retry")}</Button>}>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" onClick={accounts.refetch}>
+              {t("common.retry")}
+            </Button>
+          }
+        >
           {t("inventoryPage.documents.accountsLoadFailed")} {accounts.error}
         </Alert>
       ) : null}

@@ -30,7 +30,7 @@ export const registryFields: ReadonlyArray<{
   { key: 'annualDepreciation', kind: 'number' },
   { key: 'inUse', kind: 'boolean' },
   { key: 'category', kind: 'text' },
-  { key: 'unitOfMeasureId', kind: 'text' },
+  { key: 'unitOfMeasureId', kind: 'integer' },
   { key: 'superiorTransferAccount', kind: 'text' },
   { key: 'journalId', kind: 'text' },
   { key: 'transferredValue', kind: 'number' },

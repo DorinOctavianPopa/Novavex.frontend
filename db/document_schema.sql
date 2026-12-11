@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   asset_id bigint,
   document_type_id integer REFERENCES inventory_document_types (id) ON DELETE RESTRICT,
   inventory_number text,
-  classification_id integer,
+  classification_id integer REFERENCES classifications (id) ON DELETE RESTRICT,
   department_id text,
   depreciation_account bigint,
   inventory_value numeric,

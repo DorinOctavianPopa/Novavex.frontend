@@ -26,6 +26,12 @@ remove dependent objects first and restore view grants afterward. Other
 dependencies on the changed columns must be handled explicitly. The script
 runs in a transaction and rolls back if migration fails.
 
+The same migration converts `assets.unit_of_measure_id` to an integer foreign
+key referencing `inventory_units.id`. Matching canonical IDs are retained;
+non-numeric, non-canonical, out-of-range, and unmatched values are cleared.
+When the existing `asset_registry` view exposes the old text column, it is
+recreated; remove dependent objects first and restore view grants afterward.
+
 The foreign key is installed `NOT VALID` to preserve existing unmatched IDs;
 new and changed classification IDs must exist. Find existing mismatches with:
 
@@ -44,13 +50,10 @@ Units of measure are a global lookup in `inventory_units`. The directed
 `inventory_unit_conversions` table stores a positive decimal multiplier:
 target quantity = source quantity × factor. Reverse conversions are separate
 entries; the application does not automatically calculate conversions.
-`assets.unit_of_measure_id` remains text for API compatibility. Its foreign
-key is installed `NOT VALID` so unmatched legacy IDs survive, while new and
-changed IDs must exist. Generated IDs start above existing numeric asset unit
-IDs to avoid accidentally assigning an unmatched legacy ID to a new unit.
-Deleting a unit referenced by any asset or conversion is prohibited.
-If a legacy ID is `2147483647`, reconcile it before creating new units because
-the integer identity sequence cannot advance past that value.
+`assets.unit_of_measure_id` is an integer foreign key to `inventory_units.id`.
+The migration converts matching legacy numeric IDs and clears unmatched,
+non-canonical, or out-of-range values. The asset API and unit selector exchange
+integer IDs; deleting a unit referenced by any asset or conversion is prohibited.
 The frontend derives the units endpoint from `VITE_ASSETS_API_BASE_URL` when it
 ends in `/assets`; set `VITE_UNITS_API_BASE_URL` explicitly for other layouts.
 
@@ -64,6 +67,11 @@ Assigned personnel cannot be deleted. Reconcile unmatched rows before running
 `ALTER TABLE assets VALIDATE CONSTRAINT fk_assets_custodian_id`.
 The frontend derives the personnel endpoint from `VITE_ASSETS_API_BASE_URL`
 when it ends in `/assets`; set `VITE_PERSONNEL_API_BASE_URL` for other layouts.
+
+`asset_locations_schema.sql` creates the global `asset_locations` catalog.
+The inventory Locations page expects `GET`, `POST`, `PUT /<id>` and
+`DELETE /<id>` operations at `/api/inventory/locations`; set
+`VITE_LOCATIONS_API_BASE_URL` when the endpoint differs.
 
 Run `document_schema.sql` after `inventory_schema.sql` and `accounting_schema.sql` to create organization-
 scoped document snapshots and a global document-type lookup. Existing document

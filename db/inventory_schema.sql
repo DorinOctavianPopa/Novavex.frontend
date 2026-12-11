@@ -815,14 +815,19 @@ BEGIN
 END;
 $$;
 
--- A view cannot lose columns via CREATE OR REPLACE; recreate it only when the
--- old unit_code column is exposed. Dependencies block the drop, not CASCADE.
+-- Recreate the view when dropping unit_code or converting its unit field.
+-- Dependencies block the drop, not CASCADE.
 DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_attribute
     WHERE attrelid = to_regclass('asset_registry')
-      AND attname = 'unit_code' AND NOT attisdropped
+      AND NOT attisdropped
+      AND (
+        attname = 'unit_code'
+        OR (attname = 'unit_of_measure_id' AND atttypid IN
+          ('text'::regtype, 'character varying'::regtype))
+      )
   ) THEN
     DROP VIEW asset_registry;
   END IF;
@@ -863,7 +868,7 @@ ALTER TABLE assets
   ADD COLUMN IF NOT EXISTS annual_depreciation numeric,
   ADD COLUMN IF NOT EXISTS in_use boolean,
   ADD COLUMN IF NOT EXISTS category text,
-  ADD COLUMN IF NOT EXISTS unit_of_measure_id text,
+  ADD COLUMN IF NOT EXISTS unit_of_measure_id integer,
   ADD COLUMN IF NOT EXISTS superior_transfer_account text,
   ADD COLUMN IF NOT EXISTS journal_id text,
   ADD COLUMN IF NOT EXISTS transferred_value numeric,
@@ -885,30 +890,45 @@ BEGIN
 END;
 $$;
 
--- Keep unmatched legacy unit IDs, but require new or changed IDs to exist.
+-- Convert legacy unit IDs to integer references; clear values without a matching unit.
 DO $$
 DECLARE
+  unit_column_type regtype;
   highest_unit_id bigint;
 BEGIN
   LOCK TABLE inventory_units, assets IN ACCESS EXCLUSIVE MODE;
+  SELECT atttypid::regtype INTO unit_column_type FROM pg_attribute
+    WHERE attrelid = 'assets'::regclass AND attname = 'unit_of_measure_id' AND NOT attisdropped;
+
+  IF unit_column_type = 'text'::regtype THEN
+    ALTER TABLE assets DROP CONSTRAINT IF EXISTS fk_assets_unit_of_measure_id;
+    UPDATE assets a SET unit_of_measure_id = NULL
+    WHERE a.unit_of_measure_id IS NOT NULL AND CASE
+      WHEN a.unit_of_measure_id ~ '^[1-9][0-9]{0,9}$' THEN
+        a.unit_of_measure_id::numeric <= 2147483647
+        AND EXISTS (SELECT 1 FROM inventory_units u WHERE u.id::text = a.unit_of_measure_id)
+      ELSE false
+    END IS NOT TRUE;
+    ALTER TABLE assets ALTER COLUMN unit_of_measure_id TYPE integer
+      USING unit_of_measure_id::integer;
+  ELSIF unit_column_type IS DISTINCT FROM 'integer'::regtype THEN
+    RAISE EXCEPTION 'assets.unit_of_measure_id must be text or integer before migration.';
+  END IF;
+
+  UPDATE assets a SET unit_of_measure_id = NULL
+  WHERE a.unit_of_measure_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM inventory_units u WHERE u.id = a.unit_of_measure_id);
+  ALTER TABLE assets DROP CONSTRAINT IF EXISTS fk_assets_unit_of_measure_id;
+  ALTER TABLE assets ADD CONSTRAINT fk_assets_unit_of_measure_id
+    FOREIGN KEY (unit_of_measure_id) REFERENCES inventory_units (id)
+    ON DELETE RESTRICT;
+
   SELECT GREATEST(
     COALESCE((SELECT max(id) FROM inventory_units), 0),
-    COALESCE((SELECT max(CASE
-      WHEN unit_of_measure_id ~ '^[1-9][0-9]{0,9}$' THEN
-        CASE WHEN unit_of_measure_id::bigint <= 2147483647 THEN unit_of_measure_id::bigint END
-      END) FROM assets), 0),
     COALESCE(pg_sequence_last_value(pg_get_serial_sequence('inventory_units', 'id')::regclass), 0)
   ) INTO highest_unit_id;
   IF highest_unit_id > 0 THEN
     PERFORM setval(pg_get_serial_sequence('inventory_units', 'id'), highest_unit_id, true);
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'assets'::regclass AND conname = 'fk_assets_unit_of_measure_id'
-  ) THEN
-    ALTER TABLE assets ADD CONSTRAINT fk_assets_unit_of_measure_id
-      FOREIGN KEY (unit_of_measure_id) REFERENCES inventory_units (id_text)
-      ON DELETE RESTRICT NOT VALID;
   END IF;
 END;
 $$;

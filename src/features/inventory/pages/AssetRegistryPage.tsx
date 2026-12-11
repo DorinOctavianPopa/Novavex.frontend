@@ -93,8 +93,8 @@ export function AssetRegistryPage() {
 
   const getClassificationName = useCallback((id: string) =>
     classificationOptions.find((option) => String(option.id) === id)?.name, [classificationOptions])
-  const getUnitName = useCallback((id: string) =>
-    unitOptions.find((option) => String(option.id) === id)?.name, [unitOptions])
+  const getUnitName = useCallback((id: string | number) =>
+    unitOptions.find((option) => String(option.id) === String(id))?.name, [unitOptions])
   const getCustodianName = useCallback((id: string) => {
     const person = personnelOptions.find((option) => String(option.id) === id)
     return person ? personName(person) : undefined

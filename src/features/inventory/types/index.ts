@@ -12,6 +12,20 @@ export interface InventoryUnit {
   readonly name: string;
 }
 
+export interface AssetLocationInput {
+  readonly locationName: string;
+  readonly buildingName: string | null;
+  readonly floorNumber: string | null;
+  readonly roomNumber: string | null;
+  readonly isActive: boolean;
+}
+
+export interface AssetLocation extends Omit<AssetLocationInput, "isActive"> {
+  readonly id: number;
+  readonly isActive: boolean | null;
+  readonly createdAt: string | null;
+}
+
 export interface InventoryPersonInput {
   readonly firstName: string;
   readonly lastName: string;
@@ -73,7 +87,7 @@ export interface AssetFields {
   readonly annualDepreciation: string | null;
   readonly inUse: boolean | null;
   readonly category: string | null;
-  readonly unitOfMeasureId: string | null;
+  readonly unitOfMeasureId: number | null;
   readonly superiorTransferAccount: string | null;
   readonly journalId: string | null;
   readonly transferredValue: string | null;

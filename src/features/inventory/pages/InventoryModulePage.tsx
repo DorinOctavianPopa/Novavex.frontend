@@ -1,5 +1,6 @@
 import Inventory2Icon from '@mui/icons-material/Inventory2'
 import DescriptionIcon from '@mui/icons-material/Description'
+import PlaceIcon from '@mui/icons-material/Place'
 import PeopleIcon from '@mui/icons-material/People'
 import StraightenIcon from '@mui/icons-material/Straighten'
 import { Link, useLocation } from 'react-router-dom'
@@ -8,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { DashboardSidenav } from '@/features/dashboard/components/DashboardSidenav'
 import { AssetRegistryPage } from '@/features/inventory/pages/AssetRegistryPage'
 import { DocumentPage } from '@/features/inventory/pages/DocumentPage'
+import { LocationsPage } from '@/features/inventory/pages/LocationsPage'
 import { PersonnelPage } from '@/features/inventory/pages/PersonnelPage'
 import { UnitsOfMeasurePage } from '@/features/inventory/pages/UnitsOfMeasurePage'
 
@@ -20,6 +22,7 @@ export function InventoryModulePage() {
   const navigationItems = [
     { key: 'registry', labelKey: 'inventoryPage.registry.title', icon: Inventory2Icon, path: '/inventory', allowed: true },
     { key: 'units', labelKey: 'inventoryPage.units.title', icon: StraightenIcon, path: '/inventory/units', allowed: true },
+    { key: 'locations', labelKey: 'inventoryPage.locations.title', icon: PlaceIcon, path: '/inventory/locations', allowed: true },
     { key: 'personnel', labelKey: 'inventoryPage.personnel.title', icon: PeopleIcon, path: '/inventory/personnel', allowed: true },
     { key: 'documents', labelKey: 'inventoryPage.documents.title', icon: DescriptionIcon, path: '/inventory/documents', allowed: true },
   ]
@@ -37,6 +40,7 @@ export function InventoryModulePage() {
           <p className="inventory-page__description">{t('inventoryPage.description')}</p>
         </div>
         {pathname === '/inventory/units' ? <UnitsOfMeasurePage />
+          : pathname === '/inventory/locations' ? <LocationsPage />
           : pathname === '/inventory/personnel' ? <PersonnelPage />
             : pathname === '/inventory/documents' ? <DocumentPage /> : <AssetRegistryPage />}
       </main>
