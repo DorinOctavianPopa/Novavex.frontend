@@ -836,8 +836,8 @@ $$;
 
 ALTER TABLE assets DROP COLUMN IF EXISTS unit_code;
 
--- Registru fields are nullable because existing assets do not contain this
--- information.
+-- Registru fields are initially nullable because existing assets do not
+-- contain this information; depreciation_method is constrained below.
 ALTER TABLE assets
   ALTER COLUMN classification DROP NOT NULL,
   ALTER COLUMN status DROP NOT NULL,
@@ -874,6 +874,29 @@ ALTER TABLE assets
   ADD COLUMN IF NOT EXISTS transferred_value numeric,
   ADD COLUMN IF NOT EXISTS inventory_object_quantity numeric,
   ADD COLUMN IF NOT EXISTS funding_source_id text;
+
+LOCK TABLE assets IN ACCESS EXCLUSIVE MODE;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM assets WHERE depreciation_method IS NOT NULL
+      AND depreciation_method NOT IN ('Straight-Line', 'Declining Balance', 'Accelerated', 'Units of Production')
+  ) THEN
+    RAISE EXCEPTION 'Reconcile invalid assets.depreciation_method values before applying this schema.';
+  END IF;
+END $$;
+UPDATE assets SET depreciation_method = 'Straight-Line' WHERE depreciation_method IS NULL;
+ALTER TABLE assets
+  ALTER COLUMN depreciation_method SET DEFAULT 'Straight-Line',
+  ALTER COLUMN depreciation_method SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'assets'::regclass AND conname = 'ck_assets_depreciation_method') THEN
+    ALTER TABLE assets ADD CONSTRAINT ck_assets_depreciation_method
+      CHECK (depreciation_method IN ('Straight-Line', 'Declining Balance', 'Accelerated', 'Units of Production'));
+  END IF;
+END $$;
 
 -- Preserve existing unmatched IDs, while checking new or changed IDs.
 DO $$

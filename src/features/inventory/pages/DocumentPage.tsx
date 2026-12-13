@@ -37,6 +37,7 @@ import {
 } from "@/features/inventory/api/documentsApi";
 import type { ProcessedPdf } from "@/features/inventory/api/documentsApi";
 import { fetchWarehouses } from "@/features/inventory/api/warehousesApi";
+import { defaultDepreciationMethod, depreciationMethods, isDepreciationMethod } from "@/features/inventory/types/depreciationMethods";
 import { documentFields } from "@/features/inventory/types/documentFields";
 import type {
   DocumentFields,
@@ -86,7 +87,9 @@ function toForm(fields?: DocumentFields): DocumentForm {
   return Object.fromEntries(
     documentFields.map(({ key }) => [
       key,
-      fields?.[key] == null ? "" : String(fields[key]),
+      !fields && key === "depreciationMethod"
+        ? defaultDepreciationMethod
+        : fields?.[key] == null ? "" : String(fields[key]),
     ]),
   ) as DocumentForm;
 }
@@ -215,6 +218,10 @@ export function DocumentPage() {
   function display(document: InventoryDocument, key: keyof DocumentFields) {
     const value = document.fields[key];
     if (value === null) return "—";
+    if (key === "depreciationMethod") {
+      const method = depreciationMethods.find((item) => item.value === value);
+      return method ? t(`inventoryPage.registry.depreciationMethods.${method.label}`) : String(value);
+    }
     if (key === "documentTypeId") {
       const type = types.data?.find((item) => item.id === value);
       return type ? type.name : String(value);
@@ -328,6 +335,23 @@ export function DocumentPage() {
         [key]: newValue,
       }));
     };
+    if (key === "depreciationMethod") {
+      return {
+        name: key, label, value, onChange, visible, tabId,
+        type: "select", required: true,
+        options: [
+          ...(!isDepreciationMethod(value) ? [{ value, label: value || "—", disabled: true }] : []),
+          ...depreciationMethods.map((method) => ({
+            value: method.value,
+            label: t(`inventoryPage.registry.depreciationMethods.${method.label}`),
+          })),
+        ],
+        validation: {
+          validate: (selected: string) => isDepreciationMethod(selected)
+            ? undefined : t("inventoryPage.registry.errors.depreciationMethod"),
+        },
+      };
+    }
     if (
       kind === "asset" ||
       kind === "type" ||

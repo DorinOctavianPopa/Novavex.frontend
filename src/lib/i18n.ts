@@ -661,6 +661,12 @@ const resources = {
           yes: "Yes",
           no: "No",
           unknown: "Not specified",
+          depreciationMethods: {
+            straightLine: "Straight-Line",
+            decliningBalance: "Declining Balance",
+            accelerated: "Accelerated",
+            unitsOfProduction: "Units of Production",
+          },
           fields: {
             inventoryNumber: "Inventory number",
             depreciationAccount: "Depreciation account",
@@ -746,7 +752,8 @@ const resources = {
           errors: {
             loadFailed: "The asset list could not be loaded.",
             validation:
-              "The asset was not saved: inventory number and name are required.",
+              "The asset was not saved: inventory number, name, and a valid depreciation method are required.",
+            depreciationMethod: "Select a valid depreciation method.",
           },
         },
       },
@@ -1614,6 +1621,12 @@ const resources = {
           yes: "Da",
           no: "Nu",
           unknown: "Nespecificat",
+          depreciationMethods: {
+            straightLine: "Liniară",
+            decliningBalance: "Degresivă",
+            accelerated: "Accelerată",
+            unitsOfProduction: "Unități de producție",
+          },
           fields: {
             inventoryNumber: "Număr inventar",
             depreciationAccount: "Cont amortizare",
@@ -1699,7 +1712,8 @@ const resources = {
           errors: {
             loadFailed: "Lista activelor nu a putut fi încărcată.",
             validation:
-              "Activul nu a fost salvat: numărul de inventar și denumirea sunt obligatorii.",
+              "Activul nu a fost salvat: numărul de inventar, denumirea și un regim de amortizare valid sunt obligatorii.",
+            depreciationMethod: "Selectează un regim de amortizare valid.",
           },
         },
       },

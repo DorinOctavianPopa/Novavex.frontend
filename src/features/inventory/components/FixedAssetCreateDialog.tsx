@@ -10,6 +10,7 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
 import FormControlLabel from '@mui/material/FormControlLabel'
+import MenuItem from '@mui/material/MenuItem'
 import TextField from '@mui/material/TextField'
 import { useTranslation } from 'react-i18next'
 
@@ -17,6 +18,7 @@ import { ClassificationSelect } from '@/features/inventory/components/Classifica
 import { CustodianSelect } from '@/features/inventory/components/CustodianSelect'
 import { UnitOfMeasureSelect } from '@/features/inventory/components/UnitOfMeasureSelect'
 import type { AssetClassification, AssetFields, AssetInput, InventoryPerson, InventoryUnit } from '@/features/inventory/types'
+import { depreciationMethods, isDepreciationMethod } from '@/features/inventory/types/depreciationMethods'
 import { emptyAssetFields, registryFields } from '@/features/inventory/types/registryFields'
 
 interface FixedAssetCreateDialogProps {
@@ -51,7 +53,7 @@ export function FixedAssetCreateDialog({ organizationId, isBusy, error, classifi
     event.preventDefault()
     const inventoryNumber = fields.inventoryNumber.trim()
     const name = fields.name.trim()
-    if (!inventoryNumber || !name) {
+    if (!inventoryNumber || !name || !isDepreciationMethod(fields.depreciationMethod)) {
       setValidationError(true)
       return
     }
@@ -85,6 +87,14 @@ export function FixedAssetCreateDialog({ organizationId, isBusy, error, classifi
           <Box className="fixed-asset-create__form" sx={{ mt: 2 }}>
             {registryFields.map(({ key, kind }) => {
               const value = fields[key]
+              if (key === 'depreciationMethod') return <TextField key={key} select fullWidth required disabled={isBusy}
+                label={t('inventoryPage.registry.fields.depreciationMethod')}
+                value={fields.depreciationMethod ?? ''}
+                onChange={(event) => { setFields((current) => ({ ...current, depreciationMethod: event.target.value })) }}>
+                {depreciationMethods.map((method) => <MenuItem key={method.value} value={method.value}>
+                  {t(`inventoryPage.registry.depreciationMethods.${method.label}`)}
+                </MenuItem>)}
+              </TextField>
               if (key === 'classificationId') return <ClassificationSelect key={key}
                 value={fields.classificationId} options={classifications} loading={classificationsLoading}
                 disabled={isBusy || !classificationsAvailable}

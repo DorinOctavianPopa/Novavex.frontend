@@ -23,6 +23,7 @@ import { UnitOfMeasureSelect } from '@/features/inventory/components/UnitOfMeasu
 import { useAssetMutations } from '@/features/inventory/hooks/useAssetMutations'
 import { useAssetsQuery } from '@/features/inventory/hooks/useAssetsQuery'
 import type { AssetClassification, AssetFields, AssetInput, AssetSummary, InventoryPerson, InventoryUnit } from '@/features/inventory/types'
+import { depreciationMethods, isDepreciationMethod } from '@/features/inventory/types/depreciationMethods'
 import { booleanFieldKeys, emptyAssetFields, registryFields } from '@/features/inventory/types/registryFields'
 import { useApiQuery } from '@/hooks'
 import { inventoryWritePolicy, isAuthorized } from '@/services'
@@ -103,6 +104,10 @@ export function AssetRegistryPage() {
   const formatValue = useCallback((asset: AssetSummary, key: keyof AssetFields) => {
     const value = asset[key]
     if (booleanFieldKeys.has(key)) return t(value === true ? 'inventoryPage.registry.yes' : 'inventoryPage.registry.no')
+    if (key === 'depreciationMethod') {
+      const method = depreciationMethods.find((item) => item.value === value)
+      if (method) return t(`inventoryPage.registry.depreciationMethods.${method.label}`)
+    }
     if (key === 'classificationId' && value != null) {
       const name = getClassificationName(String(value))
       return name ? `${value} - ${name}` : String(value)
@@ -126,6 +131,15 @@ export function AssetRegistryPage() {
         : formatValue(asset, key),
     renderEditor: key === 'exitDate' ? undefined : (asset, onChange) => {
       const value = asset[key]
+      if (key === 'depreciationMethod') return <TextField select size="small" required
+        aria-label={t('inventoryPage.registry.fields.depreciationMethod')}
+        value={asset.depreciationMethod ?? ''}
+        onChange={(event) => { onChange({ depreciationMethod: event.target.value }) }}>
+        {!isDepreciationMethod(asset.depreciationMethod) ? <MenuItem disabled value={asset.depreciationMethod ?? ''}>{asset.depreciationMethod || '—'}</MenuItem> : null}
+        {depreciationMethods.map((method) => <MenuItem key={method.value} value={method.value}>
+          {t(`inventoryPage.registry.depreciationMethods.${method.label}`)}
+        </MenuItem>)}
+      </TextField>
       const update = (raw: string) => {
         const next = key === 'inventoryNumber' || key === 'name' ? raw
           : raw === '' ? null
@@ -196,7 +210,7 @@ export function AssetRegistryPage() {
       ...fields, organizationId, inventoryNumber: fields.inventoryNumber.trim(), name: fields.name.trim(),
       composed: fields.composed ?? false, blocked: fields.blocked ?? false, inUse: fields.inUse ?? false,
     }
-    if (!input.inventoryNumber || !input.name) {
+    if (!input.inventoryNumber || !input.name || !isDepreciationMethod(input.depreciationMethod)) {
       setValidationNotice(true)
       return
     }

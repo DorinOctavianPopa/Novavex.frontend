@@ -111,6 +111,14 @@ an asset; asset updates will be implemented separately.
 The frontend derives the documents endpoint from `VITE_ASSETS_API_BASE_URL`
 when it ends in `/assets`; set `VITE_DOCUMENTS_API_BASE_URL` for other layouts.
 
+Both assets and document snapshots require `depreciation_method`. The database
+default is `Straight-Line`; the other accepted values are `Declining Balance`,
+`Accelerated`, and `Units of Production`. Their forms use the same options.
+Apply the updated `inventory_schema.sql` and `document_schema.sql` before the UI.
+Existing NULL values are set to `Straight-Line`. Other existing values must be
+reconciled manually before applying the respective script; invalid non-NULL
+values cause the transaction to fail rather than being overwritten.
+
 Documents have an optional integer `warehouse_id` referencing a warehouse in
 the same organization. Applying the updated document schema adds this column
 to existing tables, leaving existing documents unassigned. The API exchanges

@@ -1,4 +1,5 @@
 import type { AssetFields } from './index'
+import { defaultDepreciationMethod } from './depreciationMethods'
 
 type FieldKind = 'text' | 'number' | 'integer' | 'date' | 'boolean'
 
@@ -47,7 +48,7 @@ export const emptyAssetFields: AssetFields = {
   legacyAssetId: null, inventoryNumber: '', name: '', depreciationAccount: null,
   physicalStock: null, classificationId: null, entryDate: null, exitDate: null,
   departmentId: null, stateId: null, fixedAssetAccount: null,
-  expenseAccount: null, depreciationDuration: null, depreciationMethod: null,
+  expenseAccount: null, depreciationDuration: null, depreciationMethod: defaultDepreciationMethod,
   inventoryValue: null, commissioningDate: null, composed: false, blocked: false,
   custodianId: null, transferAccount: null, depreciatedValue: null,
   depreciatedMonths: null, monthlyDepreciation: null, annualDepreciation: null,

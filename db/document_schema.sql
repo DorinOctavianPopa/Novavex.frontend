@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   depreciation_account bigint,
   inventory_value numeric,
   depreciation_duration integer,
-  depreciation_method text,
+  depreciation_method text NOT NULL DEFAULT 'Straight-Line',
   document_date date,
   document_number text,
   extension_duration integer,
@@ -96,6 +96,29 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   scanned_pdf_file_name text,
   FOREIGN KEY (organization_id, asset_id) REFERENCES assets (organization_id, id) ON DELETE RESTRICT
 );
+
+LOCK TABLE inventory_documents IN ACCESS EXCLUSIVE MODE;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM inventory_documents WHERE depreciation_method IS NOT NULL
+      AND depreciation_method NOT IN ('Straight-Line', 'Declining Balance', 'Accelerated', 'Units of Production')
+  ) THEN
+    RAISE EXCEPTION 'Reconcile invalid inventory_documents.depreciation_method values before applying this schema.';
+  END IF;
+END $$;
+UPDATE inventory_documents SET depreciation_method = 'Straight-Line' WHERE depreciation_method IS NULL;
+ALTER TABLE inventory_documents
+  ALTER COLUMN depreciation_method SET DEFAULT 'Straight-Line',
+  ALTER COLUMN depreciation_method SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'inventory_documents'::regclass AND conname = 'ck_inventory_documents_depreciation_method') THEN
+    ALTER TABLE inventory_documents ADD CONSTRAINT ck_inventory_documents_depreciation_method
+      CHECK (depreciation_method IN ('Straight-Line', 'Declining Balance', 'Accelerated', 'Units of Production'));
+  END IF;
+END $$;
 
 ALTER TABLE inventory_documents ADD COLUMN IF NOT EXISTS warehouse_id integer;
 DO $$
