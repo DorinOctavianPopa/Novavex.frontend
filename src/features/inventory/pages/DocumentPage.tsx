@@ -26,13 +26,17 @@ import {
 } from "@/features/inventory/api/assetsApi";
 import {
   deleteDocument,
+  downloadDocumentScan,
   fetchDocumentAccounts,
   fetchDocuments,
   fetchDocumentTypes,
   saveDocument,
+  saveDocumentScan,
+  removeDocumentScan,
   uploadDocumentPdf,
 } from "@/features/inventory/api/documentsApi";
 import type { ProcessedPdf } from "@/features/inventory/api/documentsApi";
+import { fetchWarehouses } from "@/features/inventory/api/warehousesApi";
 import { documentFields } from "@/features/inventory/types/documentFields";
 import type {
   DocumentFields,
@@ -54,6 +58,7 @@ const documentTabLayout: Partial<
   documentDate: { order: 2, columnSpan: { sm: 1, lg: 2 }, width: 200 },
   commissioningDate: { order: 3 },
   receivingCommission: { order: 4, columnSpan: { sm: 2, lg: 3 } },
+  warehouseId: { order: 5, width: 300 },
 };
 
 const accountsTabFields = new Set<keyof DocumentFields>([
@@ -94,7 +99,10 @@ function toFields(form: DocumentForm): DocumentFields {
         key,
         value === ""
           ? null
-          : kind === "integer" || kind === "type" || kind === "classification"
+          : kind === "integer" ||
+              kind === "type" ||
+              kind === "classification" ||
+              kind === "warehouse"
             ? Number(value)
             : kind === "boolean"
               ? value === "true"
@@ -141,6 +149,13 @@ export function DocumentPage() {
   const accounts = useApiQuery(
     token && organizationId ? accountsFetcher : null,
   );
+  const warehousesFetcher = useCallback(
+    (signal: AbortSignal) => fetchWarehouses(token, organizationId, signal),
+    [token, organizationId],
+  );
+  const warehouses = useApiQuery(
+    token && organizationId ? warehousesFetcher : null,
+  );
   const documentsFetcher = useCallback(
     (signal: AbortSignal) => fetchDocuments(token, organizationId, signal),
     [token, organizationId],
@@ -159,6 +174,10 @@ export function DocumentPage() {
   const [pdfOpen, setPdfOpen] = useState(false);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [processedPdf, setProcessedPdf] = useState<ProcessedPdf | null>(null);
+  const [scanDocument, setScanDocument] = useState<InventoryDocument | null>(
+    null,
+  );
+  const [scanFile, setScanFile] = useState<File | null>(null);
 
   async function processPdf() {
     if (!pdfFile) {
@@ -204,6 +223,12 @@ export function DocumentPage() {
       const asset = assets.data?.find((item) => item.id === value);
       return asset ? `${asset.inventoryNumber} - ${asset.name}` : String(value);
     }
+    if (key === "warehouseId") {
+      const warehouse = warehouses.data?.find((item) => item.id === value);
+      return warehouse
+        ? `${warehouse.code} - ${warehouse.name}${warehouse.active ? "" : ` (${t("inventoryPage.warehouses.inactive")})`}`
+        : String(value);
+    }
     if (key === "classificationId") {
       const classification = classificationOptions.find(
         (item) => String(item.id) === String(value),
@@ -227,6 +252,49 @@ export function DocumentPage() {
 
   const columns: GridColumn<InventoryDocument>[] = [
     { key: "id", header: t("inventoryPage.documents.id"), accessor: "id" },
+    {
+      key: "scannedPdf",
+      header: t("inventoryPage.documents.scanTitle"),
+      render: (document) => (
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+          }}
+        >
+          {document.scannedPdfFileName ? (
+            <Button
+              disabled={isBusy}
+              onClick={() => {
+                void run(
+                  () => downloadDocumentScan(token, organizationId, document),
+                  () => {},
+                );
+              }}
+            >
+              {document.scannedPdfFileName}
+            </Button>
+          ) : (
+            "—"
+          )}
+          {canWrite ? (
+            <Button
+              size="small"
+              startIcon={<UploadFileIcon />}
+              disabled={isBusy}
+              onClick={() => {
+                setScanDocument(document);
+                setScanFile(null);
+                setError(null);
+              }}
+            >
+              {t("inventoryPage.documents.scanManage")}
+            </Button>
+          ) : null}
+        </Box>
+      ),
+    },
     ...documentFields.map(({ key }) => ({
       key,
       header: t(`inventoryPage.documents.fields.${key}`),
@@ -265,6 +333,7 @@ export function DocumentPage() {
       kind === "type" ||
       kind === "classification" ||
       kind === "account" ||
+      kind === "warehouse" ||
       kind === "boolean"
     ) {
       const options = [{ value: "", label: "—" }];
@@ -284,6 +353,15 @@ export function DocumentPage() {
           ...(accounts.data ?? []).map((item) => ({
             value: item.id,
             label: `${item.code} - ${item.name}${item.archived ? ` (${t("inventoryPage.documents.accountArchived")})` : ""}`,
+          })),
+        );
+      } else if (kind === "warehouse") {
+        if (value && !warehouses.data?.some((item) => String(item.id) === value))
+          options.push({ value, label: value });
+        options.push(
+          ...(warehouses.data ?? []).map((item) => ({
+            value: String(item.id),
+            label: `${item.code} - ${item.name}${item.active ? "" : ` (${t("inventoryPage.warehouses.inactive")})`}`,
           })),
         );
       } else if (kind === "type") {
@@ -317,7 +395,9 @@ export function DocumentPage() {
         value,
         onChange,
         visible,
-        disabled: kind === "classification" && !classifications.data,
+        disabled:
+          (kind === "classification" && !classifications.data) ||
+          (kind === "warehouse" && !warehouses.data),
         tabId,
         type: "select",
         options,
@@ -419,6 +499,13 @@ export function DocumentPage() {
           {t("inventoryPage.documents.accountsLoadFailed")} {accounts.error}
         </Alert>
       ) : null}
+      {warehouses.error ? (
+        <Alert severity="error" action={
+          <Button color="inherit" onClick={warehouses.refetch}>{t("common.retry")}</Button>
+        }>
+          {t("inventoryPage.documents.warehousesLoadFailed")} {warehouses.error}
+        </Alert>
+      ) : null}
       {documents.error ? (
         <Alert
           severity="error"
@@ -447,7 +534,13 @@ export function DocumentPage() {
         sx={{ minWidth: 200, maxWidth: 350 }}
         label={t("inventoryPage.registry.organization")}
         value={organizationId}
-        disabled={organizations.isLoading || isBusy || open || pdfOpen}
+        disabled={
+          organizations.isLoading ||
+          isBusy ||
+          open ||
+          pdfOpen ||
+          scanDocument !== null
+        }
         onChange={(event) => {
           setOrganizationId(event.target.value);
           setError(null);
@@ -576,9 +669,11 @@ export function DocumentPage() {
             label: t("inventoryPage.documents.tabs.workplace"),
           },
         ]}
-        error={error}
+        error={error ?? warehouses.error}
         isBusy={isBusy}
-        isSaveDisabled={!accounts.data}
+        isSaveDisabled={
+          !accounts.data || (form.warehouseId !== "" && !warehouses.data)
+        }
         cancelLabel={t("common.cancel")}
         saveLabel={t("common.save")}
         onCancel={() => {
@@ -595,6 +690,104 @@ export function DocumentPage() {
           );
         }}
       />
+      <Dialog
+        open={scanDocument !== null}
+        onClose={() => {
+          if (!isBusy) {
+            setScanDocument(null);
+            setError(null);
+          }
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>{t("inventoryPage.documents.scanTitle")}</DialogTitle>
+        <DialogContent>
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t("inventoryPage.documents.scanNotice")}
+          </Alert>
+          {error ? (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          ) : null}
+          {scanDocument?.scannedPdfFileName ? (
+            <p>{scanDocument.scannedPdfFileName}</p>
+          ) : null}
+          <input
+            type="file"
+            accept=".pdf,application/pdf"
+            disabled={isBusy}
+            aria-label={t("inventoryPage.documents.pdfChoose")}
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              setScanFile(null);
+              setError(null);
+              if (
+                file &&
+                (!/\.pdf$/i.test(file.name) ||
+                  file.size < 5 ||
+                  file.size > 10 * 1024 * 1024)
+              ) {
+                setError(t("inventoryPage.documents.pdfInvalid"));
+                event.target.value = "";
+                return;
+              }
+              setScanFile(file);
+            }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            disabled={isBusy}
+            onClick={() => {
+              setScanDocument(null);
+              setError(null);
+            }}
+          >
+            {t("common.cancel")}
+          </Button>
+          {scanDocument?.scannedPdfFileName ? (
+            <Button
+              color="error"
+              disabled={isBusy}
+              onClick={() => {
+                void run(
+                  () =>
+                    removeDocumentScan(token, organizationId, scanDocument.id),
+                  () => {
+                    setScanDocument(null);
+                  },
+                );
+              }}
+            >
+              {t("inventoryPage.documents.scanRemove")}
+            </Button>
+          ) : null}
+          <Button
+            variant="contained"
+            disabled={isBusy || !scanFile}
+            onClick={() => {
+              if (!scanDocument || !scanFile) return;
+              void run(
+                () =>
+                  saveDocumentScan(
+                    token,
+                    organizationId,
+                    scanDocument.id,
+                    scanFile,
+                  ),
+                () => {
+                  setScanDocument(null);
+                  setScanFile(null);
+                },
+              );
+            }}
+          >
+            {t("common.save")}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Dialog
         open={pdfOpen}
         onClose={() => {

@@ -41,6 +41,21 @@ export interface InventoryPerson extends InventoryPersonInput {
   readonly id: number;
 }
 
+export interface InventoryWarehouseInput {
+  readonly name: string;
+  readonly code: string;
+  readonly active: boolean;
+  readonly custodianId: number;
+}
+
+export interface InventoryWarehouse extends InventoryWarehouseInput {
+  readonly id: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly createdBy: string;
+  readonly updatedBy: string;
+}
+
 export interface UnitConversion {
   readonly sourceUnitId: number;
   readonly targetUnitId: number;

@@ -1,4 +1,4 @@
--- Run after inventory_schema.sql and accounting_schema.sql. Documents record snapshots; they do not
+-- Run after inventory_schema.sql, accounting_schema.sql and warehouse_schema.sql. Documents record snapshots; they do not
 -- change the referenced asset's accounting state.
 BEGIN;
 
@@ -44,11 +44,14 @@ SELECT setval(pg_get_serial_sequence('inventory_document_types', 'id'),
            COALESCE(pg_sequence_last_value(pg_get_serial_sequence('inventory_document_types', 'id')::regclass), 0)), true);
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_assets_organization_id_id ON assets (organization_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_inventory_warehouses_organization_id_id
+  ON inventory_warehouses (organization_id, id);
 
 CREATE TABLE IF NOT EXISTS inventory_documents (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   organization_id uuid NOT NULL REFERENCES organizations (id) ON DELETE RESTRICT,
   asset_id bigint,
+  warehouse_id integer,
   document_type_id integer REFERENCES inventory_document_types (id) ON DELETE RESTRICT,
   inventory_number text,
   classification_id integer REFERENCES classifications (id) ON DELETE RESTRICT,
@@ -89,8 +92,36 @@ CREATE TABLE IF NOT EXISTS inventory_documents (
   additional_remaining numeric,
   deleted boolean,
   new_inventory_number text,
+  scanned_pdf bytea,
+  scanned_pdf_file_name text,
   FOREIGN KEY (organization_id, asset_id) REFERENCES assets (organization_id, id) ON DELETE RESTRICT
 );
+
+ALTER TABLE inventory_documents ADD COLUMN IF NOT EXISTS warehouse_id integer;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'inventory_documents'::regclass AND conname = 'fk_inventory_documents_warehouse') THEN
+    ALTER TABLE inventory_documents ADD CONSTRAINT fk_inventory_documents_warehouse
+      FOREIGN KEY (organization_id, warehouse_id)
+      REFERENCES inventory_warehouses (organization_id, id) ON DELETE RESTRICT;
+  END IF;
+END $$;
+
+ALTER TABLE inventory_documents ADD COLUMN IF NOT EXISTS scanned_pdf bytea;
+ALTER TABLE inventory_documents ADD COLUMN IF NOT EXISTS scanned_pdf_file_name text;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'inventory_documents'::regclass AND conname = 'ck_inventory_documents_scanned_pdf') THEN
+    ALTER TABLE inventory_documents ADD CONSTRAINT ck_inventory_documents_scanned_pdf CHECK (
+      (scanned_pdf IS NULL AND scanned_pdf_file_name IS NULL) OR
+      (scanned_pdf IS NOT NULL AND scanned_pdf_file_name IS NOT NULL
+       AND octet_length(scanned_pdf) BETWEEN 5 AND 10485760
+       AND length(btrim(scanned_pdf_file_name)) > 0)
+    );
+  END IF;
+END $$;
 
 -- Legacy fields contain account codes. Resolve them within the same organization;
 -- unmatched values are cleared, as reported by the notices below.

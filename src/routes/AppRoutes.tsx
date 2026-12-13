@@ -183,6 +183,14 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="/inventory/warehouses"
+          element={
+            <AuthorizedRoute session={session} policy={inventoryReadPolicy}>
+              <InventoryModulePage />
+            </AuthorizedRoute>
+          }
+        />
+        <Route
           path="/inventory/documents"
           element={
             <AuthorizedRoute session={session} policy={inventoryReadPolicy}>

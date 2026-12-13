@@ -73,7 +73,33 @@ The inventory Locations page expects `GET`, `POST`, `PUT /<id>` and
 `DELETE /<id>` operations at `/api/inventory/locations`; set
 `VITE_LOCATIONS_API_BASE_URL` when the endpoint differs.
 
-Run `document_schema.sql` after `inventory_schema.sql` and `accounting_schema.sql` to create organization-
+### Warehouses
+
+Run `warehouse_schema.sql` after authentication, user management, inventory and
+personnel schemas. The matching script is also included in the ASP.NET backend.
+It creates organization-scoped `inventory_warehouses` with a generated integer
+primary key, required text `name` (100 characters) and `code` (50 characters),
+`active` (default true), and a required integer `custodian_id` referencing
+personnel in the same organization. Codes are unique within the organization,
+case-insensitively and ignoring surrounding spaces. Assigned personnel cannot
+be deleted until the warehouse is reassigned or deleted; inactive personnel
+remain selectable and are labeled.
+
+The Inventory **Warehouses** page at `/inventory/warehouses` uses the shared Grid
+and RecordFormCard for CRUD. Select an organization, create personnel first if
+necessary, then add a warehouse. The API uses GET/POST at
+`/api/inventory/warehouses?organizationId=<uuid>` and PUT/DELETE at
+`/api/inventory/warehouses/<id>?organizationId=<uuid>`. Writes require inventory
+write permission; all operations require active organization membership.
+The backend maintains `created_at`, `updated_at`, `created_by`, and `updated_by`;
+audit fields are displayed read-only and cannot be supplied by clients.
+Deletion is permanent. Apply the schema before deploying the backend and UI.
+
+The frontend derives the warehouses endpoint from `VITE_ASSETS_API_BASE_URL`
+when it ends in `/assets`; otherwise set `VITE_WAREHOUSES_API_BASE_URL`.
+
+Run `document_schema.sql` after `inventory_schema.sql`, `accounting_schema.sql`,
+and `warehouse_schema.sql` to create organization-
 scoped document snapshots and a global document-type lookup. Existing document
 types and their references require manual reconciliation before applying the
 new seed, because old and new IDs can overlap with different meanings. The
@@ -84,6 +110,16 @@ does not import document rows. Saving or deleting a document does not modify
 an asset; asset updates will be implemented separately.
 The frontend derives the documents endpoint from `VITE_ASSETS_API_BASE_URL`
 when it ends in `/assets`; set `VITE_DOCUMENTS_API_BASE_URL` for other layouts.
+
+Documents have an optional integer `warehouse_id` referencing a warehouse in
+the same organization. Applying the updated document schema adds this column
+to existing tables, leaving existing documents unassigned. The API exchanges
+`warehouseId` as an integer or null; POST/PUT accept it and GET includes it in
+`fields`. Choose or clear the warehouse in the document form's **Document** tab.
+The grid displays its code and name; inactive warehouses remain selectable and
+are labeled. This reference does not update warehouse or asset data.
+Deleting a referenced warehouse returns 409 until the documents are reassigned,
+cleared, or deleted. Apply the schemas before deploying the matching API and UI.
 
 The five document account fields (`depreciation_account`, `expense_account`,
 `fixed_asset_account`, `transfer_account`, and `superior_transfer_account`) are
@@ -113,6 +149,25 @@ Accounts also have nullable numeric columns for opening and previous debit and
 credit balances, debit and credit turnover, and a closing balance. These values
 are stored on the account; the schema does not calculate them or track periods.
 Existing accounts retain `NULL` values until populated.
+
+### Scanned inventory document attachments
+
+Apply the updated `document_schema.sql` before deploying the backend and frontend.
+It adds nullable `scanned_pdf` (`bytea`) and `scanned_pdf_file_name` columns to
+`inventory_documents`, including on existing tables. Each document can store
+one PDF up to 10 MiB; existing documents start without an attachment.
+Save the document first, then use **Attach / replace PDF** in its grid row.
+Click the file name to download it, or open the attachment dialog to remove it.
+Replacing a PDF overwrites the previous attachment; deleting the document also
+deletes its PDF. Ordinary document edits preserve the attachment.
+
+`PUT /api/inventory/documents/<id>/scan?organizationId=<uuid>` accepts multipart
+`file`; `GET` downloads the PDF and `DELETE` removes only the attachment.
+All operations require active organization membership; downloads require
+inventory read permission and mutations also require inventory write permission.
+The list exposes `scannedPdfFileName`, not PDF bytes. Scanned attachments are
+stored locally without OCR or external AI calls, independently of invoice processing.
+Protect stored scans with database access controls, encrypted backups and retention policies.
 
 ### PDF invoice processing
 

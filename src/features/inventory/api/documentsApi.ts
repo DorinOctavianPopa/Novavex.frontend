@@ -19,12 +19,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export async function fetchDocuments(token: string, organizationId: string, signal?: AbortSignal): Promise<InventoryDocument[]> {
   const result = await apiRequest<unknown>(endpoint(), { accessToken: token, query: { organizationId }, signal })
   if (!Array.isArray(result) || !result.every((item) => {
-    if (!isRecord(item) || !Number.isInteger(item.id) || !isRecord(item.fields)) return false
+    if (!isRecord(item) || !Number.isInteger(item.id) || !isRecord(item.fields) ||
+      !(item.scannedPdfFileName === null || typeof item.scannedPdfFileName === 'string')) return false
     const fields = item.fields
     return documentFields.every(({ key, kind }) => {
       const value = fields[key]
       if (value === null) return true
       if (kind === 'integer' || kind === 'type' || kind === 'classification') return typeof value === 'number' && Number.isInteger(value)
+      if (kind === 'warehouse') return typeof value === 'number' && Number.isInteger(value) && value > 0
       if (kind === 'boolean') return typeof value === 'boolean'
       if (kind === 'account') return typeof value === 'string' && /^[1-9]\d*$/.test(value)
       return typeof value === 'string'
@@ -60,6 +62,33 @@ export async function saveDocument(token: string, organizationId: string, fields
 
 export async function deleteDocument(token: string, organizationId: string, id: number): Promise<void> {
   await apiRequest(`${endpoint()}/${id}`, { method: 'DELETE', accessToken: token, query: { organizationId } })
+}
+
+export async function saveDocumentScan(token: string, organizationId: string, id: number, file: File): Promise<void> {
+  const body = new FormData()
+  body.append('file', file)
+  await apiRequest(`${endpoint()}/${id}/scan`, { method: 'PUT', accessToken: token, query: { organizationId }, body })
+}
+
+export async function removeDocumentScan(token: string, organizationId: string, id: number): Promise<void> {
+  await apiRequest(`${endpoint()}/${id}/scan`, { method: 'DELETE', accessToken: token, query: { organizationId } })
+}
+
+export async function downloadDocumentScan(token: string, organizationId: string, document: InventoryDocument): Promise<void> {
+  const response = await fetch(`${endpoint()}/${document.id}/scan?${new URLSearchParams({ organizationId })}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!response.ok) throw new ApiError(response.status, `PDF download failed (${response.status}).`)
+  const blob = await response.blob()
+  if (blob.type !== 'application/pdf') throw new Error('The downloaded file was not a PDF.')
+  const url = URL.createObjectURL(blob)
+  const link = window.document.createElement('a')
+  link.href = url
+  link.download = document.scannedPdfFileName ?? 'scanned-document.pdf'
+  window.document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export interface ProcessedPdf {

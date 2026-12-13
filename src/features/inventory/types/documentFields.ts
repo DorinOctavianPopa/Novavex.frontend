@@ -40,6 +40,7 @@ export const documentFields = [
   { key: "additionalRemaining", kind: "decimal" },
   { key: "deleted", kind: "boolean" },
   { key: "newInventoryNumber", kind: "text" },
+  { key: "warehouseId", kind: "warehouse" },
 ] as const;
 
 export type DocumentFieldKey = (typeof documentFields)[number]["key"];
@@ -51,6 +52,7 @@ export type DocumentForm = Record<DocumentFieldKey, string>;
 export interface InventoryDocument {
   id: number;
   fields: DocumentFields;
+  scannedPdfFileName: string | null;
 }
 export interface InventoryDocumentType {
   id: number;
