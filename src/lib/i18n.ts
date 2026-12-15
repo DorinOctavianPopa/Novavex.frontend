@@ -493,7 +493,7 @@ const resources = {
             "Attach one PDF (maximum 10 MiB) to this saved inventory document. It stays in the database; no OCR or external AI processing is performed. Saving a new file replaces the current attachment.",
           pdfChoose: "Choose a PDF file",
           pdfNotice:
-            "The PDF and extracted text will be stored for this organization. Processing sends the text to Mistral, an external AI provider. Upload only documents you are authorized to share. Maximum 10 MiB, 100 pages; scanned pages (max. 20) are read with local OCR.",
+            "The PDF and extracted text will be stored for this organization. Processing sends the text to the configured external service. Upload only documents you are authorized to share. Maximum 10 MiB, 100 pages; scanned pages (max. 20) are read with local OCR.",
           pdfInvalid: "Choose a non-empty PDF file no larger than 10 MiB.",
           pdfProcess: "Upload and process document",
           pdfProcessing: "Processing PDF...",
@@ -568,7 +568,8 @@ const resources = {
         },
         warehouses: {
           title: "Warehouses",
-          description: "Manage warehouses and their custodians for the selected organization.",
+          description:
+            "Manage warehouses and their custodians for the selected organization.",
           id: "ID",
           name: "Name",
           code: "Code",
@@ -583,9 +584,11 @@ const resources = {
           empty: "No warehouses have been created.",
           loadFailed: "Warehouses could not be loaded.",
           selectCustodian: "Select a custodian",
-          noCustodians: "Create personnel for this organization before adding a warehouse.",
+          noCustodians:
+            "Create personnel for this organization before adding a warehouse.",
           inactive: "inactive",
-          deleteConfirm: "Delete warehouse {{name}}? Warehouses referenced by documents cannot be deleted.",
+          deleteConfirm:
+            "Delete warehouse {{name}}? Warehouses referenced by documents cannot be deleted.",
         },
         locations: {
           title: "Locations",
@@ -1450,9 +1453,9 @@ const resources = {
             "Atașează un PDF (maximum 10 MiB) la acest document de inventar salvat. Fișierul rămâne în baza de date, fără OCR sau procesare AI externă. Salvarea unui fișier nou înlocuiește atașamentul curent.",
           pdfChoose: "Alege un fișier PDF",
           pdfNotice:
-            "PDF-ul și textul extras vor fi salvate pentru această organizație. Procesarea trimite textul către Mistral, un furnizor AI extern. Încarcă doar documente pe care ai dreptul să le partajezi. Maximum 10 MiB, 100 de pagini; paginile scanate (max. 20) sunt citite cu OCR local.",
+            "PDF-ul și textul extras vor fi salvate pentru această organizație. Procesarea trimite textul către serviciul Ollama configurat, care poate fi extern. Încarcă doar documente pe care ai dreptul să le partajezi. Maximum 10 MiB, 100 de pagini; paginile scanate (max. 20) sunt citite cu OCR local.",
           pdfInvalid: "Alege un PDF nevid de maximum 10 MiB.",
-          pdfProcess: "Încarcă și procesează cu Mistral",
+          pdfProcess: "Încarcă și procesează documentul",
           pdfProcessing: "Se procesează PDF-ul...",
           pdfSaved:
             "{{fileName}}, textul extras și JSON-ul au fost salvate (ID: {{id}}). Nu se creează un document de inventar și nu se modifică activele.",
@@ -1525,7 +1528,8 @@ const resources = {
         },
         warehouses: {
           title: "Depozite",
-          description: "Gestionează depozitele și gestionarii organizației selectate.",
+          description:
+            "Gestionează depozitele și gestionarii organizației selectate.",
           id: "ID",
           name: "Denumire",
           code: "Cod",
@@ -1540,9 +1544,11 @@ const resources = {
           empty: "Nu au fost create depozite.",
           loadFailed: "Depozitele nu au putut fi încărcate.",
           selectCustodian: "Selectează un gestionar",
-          noCustodians: "Adaugă personal pentru această organizație înainte de a crea un depozit.",
+          noCustodians:
+            "Adaugă personal pentru această organizație înainte de a crea un depozit.",
           inactive: "inactiv",
-          deleteConfirm: "Ștergi depozitul {{name}}? Depozitele referite de documente nu pot fi șterse.",
+          deleteConfirm:
+            "Ștergi depozitul {{name}}? Depozitele referite de documente nu pot fi șterse.",
         },
         locations: {
           title: "Locații",
