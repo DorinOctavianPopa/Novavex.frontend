@@ -280,3 +280,5 @@ as new feature modules add their own `AccessPolicy` checks.
 - Run `SELECT cleanup_expired_auth_artifacts();` on a schedule (e.g. `pg_cron`)
   to purge expired pending sign-ups, MFA challenges, refresh tokens, and
   password reset tokens.
+
+if document_type_id<20 then next fields will be hidden: asset_id, department_id,extension_duration,additional_depreciated,custodian_id,additional_remaining,in_use,inventory_number

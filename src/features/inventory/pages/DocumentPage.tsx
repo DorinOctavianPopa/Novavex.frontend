@@ -1,10 +1,17 @@
 import { useCallback, useState } from "react";
+import AccountBalanceOutlinedIcon from "@mui/icons-material/AccountBalanceOutlined";
+import BusinessOutlinedIcon from "@mui/icons-material/BusinessOutlined";
 import DeleteIcon from "@mui/icons-material/Delete";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import EditIcon from "@mui/icons-material/Edit";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
+import ListAltOutlinedIcon from "@mui/icons-material/ListAltOutlined";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -38,7 +45,7 @@ import {
 import type { ProcessedPdf } from "@/features/inventory/api/documentsApi";
 import { fetchWarehouses } from "@/features/inventory/api/warehousesApi";
 import { defaultDepreciationMethod, depreciationMethods, isDepreciationMethod } from "@/features/inventory/types/depreciationMethods";
-import { documentFields } from "@/features/inventory/types/documentFields";
+import { documentFields, isDocumentFieldVisibleForType } from "@/features/inventory/types/documentFields";
 import type {
   DocumentFields,
   DocumentForm,
@@ -68,6 +75,15 @@ const accountsTabFields = new Set<keyof DocumentFields>([
   "expenseAccount",
   "superiorTransferAccount",
   "transferAccount",
+]);
+
+const generalCardFields = new Set<keyof DocumentFields>([
+  "classificationId",
+  "inventoryValue",
+  "depreciationMethod",
+  "monthlyDepreciation",
+  "annualDepreciation",
+  "name",
 ]);
 
 const hiddenDocumentFieldKeys = new Set<keyof DocumentFields>([
@@ -306,7 +322,14 @@ export function DocumentPage() {
       key,
       header: t(`inventoryPage.documents.fields.${key}`),
       width: "12rem",
-      render: (document: InventoryDocument) => display(document, key),
+      render: (document: InventoryDocument) => key === "composed" ? (
+        <Checkbox
+          size="small"
+          checked={document.fields.composed === true}
+          disabled
+          slotProps={{ input: { "aria-label": t("inventoryPage.documents.fields.composed") } }}
+        />
+      ) : display(document, key),
     })),
   ];
 
@@ -314,7 +337,8 @@ export function DocumentPage() {
     ({ key }) => !hiddenDocumentFieldKeys.has(key),
   );
   const formFields: RecordFormField[] = documentFields.map(({ key, kind }) => {
-    const visible = !hiddenDocumentFieldKeys.has(key);
+    const visible = !hiddenDocumentFieldKeys.has(key) &&
+      isDocumentFieldVisibleForType(key, form.documentTypeId);
     const visibleFieldIndex = visibleDocumentFields.findIndex(
       (field) => field.key === key,
     );
@@ -323,9 +347,24 @@ export function DocumentPage() {
       ? "document"
       : accountsTabFields.has(key)
         ? "accounts"
-        : visibleFieldIndex < 30
+        : generalCardFields.has(key) || visibleFieldIndex < 30
           ? "general"
           : "workplace";
+    const card = tabId === "general"
+      ? generalCardFields.has(key)
+        ? {
+          id: "asset-details",
+          title: t("inventoryPage.documents.generalCards.assetDetails"),
+          icon: <Inventory2OutlinedIcon fontSize="small" />,
+          order: 0,
+        }
+        : {
+          id: "other-fields",
+          title: t("inventoryPage.documents.generalCards.otherFields"),
+          icon: <ListAltOutlinedIcon fontSize="small" />,
+          order: 1,
+        }
+      : undefined;
 
     const label = t(`inventoryPage.documents.fields.${key}`);
     const value = form[key];
@@ -335,9 +374,19 @@ export function DocumentPage() {
         [key]: newValue,
       }));
     };
+    if (key === "composed") {
+      return {
+        name: key, label, visible, tabId,
+        ...(card ? { card } : {}),
+        type: "checkbox",
+        value: value === "true",
+        onChange: (checked: boolean) => { onChange(String(checked)); },
+      };
+    }
     if (key === "depreciationMethod") {
       return {
         name: key, label, value, onChange, visible, tabId,
+        ...(card ? { card } : {}),
         type: "select", required: true,
         options: [
           ...(!isDepreciationMethod(value) ? [{ value, label: value || "—", disabled: true }] : []),
@@ -426,6 +475,7 @@ export function DocumentPage() {
         type: "select",
         options,
         ...layout,
+        ...(card ? { card } : {}),
       };
     }
     return {
@@ -436,6 +486,8 @@ export function DocumentPage() {
       type: kind === "integer" ? "number" : kind === "date" ? "date" : "text",
       visible,
       tabId,
+      required: key === "inventoryValue",
+      ...(card ? { card } : {}),
       ...layout,
       ...(key === "receivingCommission" ? { multiline: true, rows: 3 } : {}),
       validation:
@@ -685,12 +737,13 @@ export function DocumentPage() {
         )}
         fields={formFields}
         tabs={[
-          { id: "document", label: t("inventoryPage.documents.tabs.document") },
-          { id: "general", label: t("inventoryPage.documents.tabs.general") },
-          { id: "accounts", label: t("inventoryPage.documents.tabs.accounts") },
+          { id: "document", label: t("inventoryPage.documents.tabs.document"), icon: <DescriptionOutlinedIcon fontSize="small" /> },
+          { id: "general", label: t("inventoryPage.documents.tabs.general"), icon: <InfoOutlinedIcon fontSize="small" /> },
+          { id: "accounts", label: t("inventoryPage.documents.tabs.accounts"), icon: <AccountBalanceOutlinedIcon fontSize="small" /> },
           {
             id: "workplace",
             label: t("inventoryPage.documents.tabs.workplace"),
+            icon: <BusinessOutlinedIcon fontSize="small" />,
           },
         ]}
         error={error ?? warehouses.error}

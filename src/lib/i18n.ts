@@ -477,6 +477,10 @@ const resources = {
             accounts: "Accounts",
             workplace: "Operation place",
           },
+          generalCards: {
+            assetDetails: "Asset details",
+            otherFields: "Other fields",
+          },
           empty: "No documents have been created.",
           loadFailed: "Documents could not be loaded.",
           typesLoadFailed: "Document types could not be loaded.",
@@ -1436,6 +1440,10 @@ const resources = {
             general: "General",
             accounts: "Conturi",
             workplace: "Loc de funcționare",
+          },
+          generalCards: {
+            assetDetails: "Detalii despre activ",
+            otherFields: "Alte câmpuri",
           },
           empty: "Nu au fost create documente.",
           loadFailed: "Documentele nu au putut fi încărcate.",

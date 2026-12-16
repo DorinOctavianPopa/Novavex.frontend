@@ -44,6 +44,25 @@ export const documentFields = [
 ] as const;
 
 export type DocumentFieldKey = (typeof documentFields)[number]["key"];
+const fieldsHiddenForDocumentTypesBelow20 = new Set<DocumentFieldKey>([
+  "assetId",
+  "departmentId",
+  "extensionDuration",
+  "additionalDepreciated",
+  "custodianId",
+  "additionalRemaining",
+  "inUse",
+  "inventoryNumber",
+]);
+
+export function isDocumentFieldVisibleForType(
+  key: DocumentFieldKey,
+  documentTypeId: string,
+): boolean {
+  return !(documentTypeId !== "" && Number(documentTypeId) < 20 &&
+    fieldsHiddenForDocumentTypesBelow20.has(key));
+}
+
 export type DocumentFields = Record<
   DocumentFieldKey,
   string | number | boolean | null

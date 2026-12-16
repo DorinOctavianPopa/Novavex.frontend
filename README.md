@@ -81,6 +81,12 @@ validated. The calling page owns field state and persistence; pass `isBusy` to
 prevent closing or resubmitting while saving. The document page shows an
 example.
 
+In the document form, document types below 20 hide the asset, department,
+extension duration, additional depreciation, custodian, additional remaining,
+in-use, and inventory number fields. Hidden values are preserved when saving.
+The document form and grid show Composed as a checkbox. An unspecified value
+appears unchecked and remains unspecified unless the checkbox is changed.
+
 Pass `tabs={[{ id: 'general', label: 'General' }, { id: 'details', label: 'Details' }]}`
 to `RecordFormCard` and set `tabId: 'details'` on a field descriptor to choose
 its tab. Tab array order determines display order; labels can be localized
