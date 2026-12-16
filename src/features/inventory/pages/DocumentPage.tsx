@@ -100,13 +100,18 @@ const accountFieldKeys = new Set<string>(
 );
 
 function toForm(fields?: DocumentFields): DocumentForm {
+  const now = new Date();
+  const currentDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   return Object.fromEntries(
-    documentFields.map(({ key }) => [
-      key,
-      !fields && key === "depreciationMethod"
-        ? defaultDepreciationMethod
-        : fields?.[key] == null ? "" : String(fields[key]),
-    ]),
+    documentFields.map(({ key, kind }) => {
+      const value = fields?.[key];
+      const defaultValue = !fields && kind === "date"
+        ? currentDate
+        : !fields && key === "depreciationMethod"
+          ? defaultDepreciationMethod
+          : "";
+      return [key, value == null ? defaultValue : String(value)];
+    }),
   ) as DocumentForm;
 }
 
